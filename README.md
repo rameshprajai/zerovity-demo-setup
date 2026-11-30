@@ -1,88 +1,79 @@
-# zerovity-demo-setup
+# Zerovity AI-SDLC Demo Setup
 
-Zerovity Aisdlc Installation and Codebase Analysis – Setup Guide 
+This guide describes how to install and configure Zerovity for an existing project and then generate codebase analysis reports.
 
-Step 1: Create the Parent Folder Structure 
+## Prerequisites
 
-Extract the downloaded Zerovity folder. 
+- Node.js
+- VS Code
+- GitHub Copilot CLI or Claude Code
+- A Zerovity package folder at the location shown below
 
-Create one parent folder for your project. 
+## Folder Structure
 
-Inside the parent folder, keep your existing project and the Zerovity folder as siblings. 
+Place the existing project and the extracted Zerovity folder beside each other:
 
+```text
+project-root/
+├── existing-project/
+└── zerovity-aisdlcv2/
+```
 
-Step 1: Install Zerovity in the Existing Project 
+Run the commands from the existing project's root directory unless stated otherwise.
 
-Open the terminal and execute the following command: 
+## Installation
 
+1. Extract the Zerovity package.
+2. Create a parent folder containing both the existing project and Zerovity folders.
+3. Open the existing project in VS Code.
+4. Open the integrated terminal.
+
+Install Zerovity by running:
+
+```bash
 node /Users/rameshp7/Desktop/Project/AI-Demo/Zerovity/demo-test/zerovity-aisdlcv2/zerovity-platform/bin/console.js
+```
 
-This command installs and configures Zerovity in your existing project. 
+> Update the installer path if Zerovity is located somewhere else.
 
-Note: Ensure the installer path matches the actual extracted folder location. 
+## Run Zerovity Commands
 
-Step 2: Open Claude Code / GitHub Copilot Terminal 
+Open the Claude Code or GitHub Copilot terminal in the existing project root, then run the commands in the following order.
 
-Open your existing project in VS Code. 
+### 1. Onboard the Codebase
 
-Open the integrated terminal. 
+```text
+/zerovity:onboard-codebase
+```
 
-Select Claude Code or GitHub Copilot CLI. 
+This command:
 
-Ensure the terminal is running from your existing project root directory. 
+- Analyzes the existing project
+- Identifies technologies and frameworks
+- Understands the project structure
+- Reviews project configuration and dependencies
 
-Step 4: Execute Zerovity Commands 
+### 2. Map the Codebase
 
-Execute the following commands sequentially. 
+```text
+/zerovity:codebase-mapper
+```
 
-Command 1: Onboard Codebase 
+This command:
 
-/zerovity:onboard-codebase 
+- Maps the overall application architecture
+- Identifies frontend and backend modules
+- Understands component and service relationships
+- Identifies API integrations and dependencies
+- Generates a structured codebase map
 
-Purpose: 
+## Execution Sequence
 
-Analyse the existing project. 
+1. Create the parent folder and sibling folder structure.
+2. Install Zerovity in the existing project.
+3. Open the Claude Code or GitHub Copilot terminal.
+4. Run `/zerovity:onboard-codebase`.
+5. Run `/zerovity:codebase-mapper`.
+6. Review the generated reports and configuration files.
 
-Understand the codebase structure. 
-
-Identify technologies and frameworks. 
-
-Understand project configuration and dependencies. 
-
-Command 2: Codebase Mapper 
-
-/zerovity:codebase-mapper 
-
-Purpose: 
-
-Map the overall application architecture. 
-
-Identify frontend and backend modules. 
-
-Understand component and service relationships. 
-
-Identify API integrations and dependencies. 
-
-Generate a structured codebase map. 
-
-Step 5: Expected Outcome 
-
-After executing both commands, Zerovity will help establish an understanding of the existing project, its architecture, technologies and dependencies. 
-
-Execution order: 
-
-Create the parent folder and arrange both folders. 
-
-Install Zerovity in the existing project. 
-
-Open Claude Code / GitHub Copilot terminal. 
-
-Execute /zerovity:onboard-codebase. 
-
-Execute /zerovity:codebase-mapper. 
-
-Review the generated reports and configuration files. 
-
-Important: Always run onboard-codebase first, followed by codebase-mapper. 
-
- 
+> Run the onboard command first, followed by the codebase mapper. The analysis workflow depends on this order.
