@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zerovity · Software Factory</title>
+<style>
+:root{
+  --bg:#080c14;--bg2:#0c121d;--panel:#101726;--panel2:#151e31;--line:#1d2940;--line2:#2a3a5a;
+  --text:#e8edf7;--muted:#95a2c0;--faint:#5d6a88;
+  --plan:#7c9cff;--scaffold:#5ad1e6;--build:#f5a524;--integrate:#f472b6;--verify:#34d399;--ship:#c084fc;
+  --ok:#34d399;--warn:#ffb454;--bad:#ff5d73;--info:#5ad1e6;
+  --r:12px;--shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 28px rgba(0,0,0,.30);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+[data-theme=light]{
+  --bg:#f3f5fa;--bg2:#eaeef6;--panel:#ffffff;--panel2:#f6f8fc;--line:#dfe5f0;--line2:#c9d3e6;
+  --text:#142036;--muted:#56637f;--faint:#8794ae;--shadow:0 1px 2px rgba(20,32,54,.06),0 8px 22px rgba(20,32,54,.07);
+  --plan:#4a6bff;--scaffold:#0e9fb8;--build:#d98a00;--integrate:#d6338a;--verify:#0f9f6e;--ship:#8b4fe0;--ok:#0f9f6e;--warn:#c47a00;--bad:#e03a52;--info:#0e9fb8;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+body{min-height:100vh;background:radial-gradient(1200px 500px at 15% -10%,color-mix(in srgb,var(--plan) 14%,transparent),transparent),var(--bg)}
+button{font:inherit;color:inherit}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}.faint{color:var(--faint)}
+svg{display:block}
+/* header */
+.top{display:flex;align-items:center;gap:18px;padding:12px 22px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg2) 88%,transparent);backdrop-filter:blur(8px);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em}
+.brand small{display:block;font-weight:500;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.logo{width:30px;height:30px;border-radius:9px;background:conic-gradient(from 210deg,var(--plan),var(--verify),var(--build),var(--ship),var(--plan));display:grid;place-items:center}
+.logo i{width:14px;height:14px;border-radius:5px;background:var(--bg);display:block}
+.grow{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);font-size:12px;color:var(--muted);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block;flex:none}
+.dot.live{background:var(--ok);box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent);animation:pulse 1.8s infinite}
+.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.idle{background:var(--warn)}.dot.off{background:var(--faint)}
+@keyframes pulse{70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.iconbtn{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;border:1px solid var(--line2);background:var(--panel);cursor:pointer;color:var(--muted)}
+.iconbtn:hover{color:var(--text);border-color:var(--faint)}
+/* tabs */
+.tabs{display:flex;gap:8px;padding:12px 22px 0;overflow-x:auto;scrollbar-width:thin;border-bottom:1px solid var(--line)}
+.tab{flex:none;display:flex;align-items:center;gap:9px;padding:9px 14px 10px;border:1px solid var(--line);border-bottom:none;border-radius:11px 11px 0 0;background:var(--bg2);cursor:pointer;max-width:330px;color:var(--muted);position:relative;top:1px}
+.tab:hover{color:var(--text)}
+.tab.on{background:var(--panel);color:var(--text);border-color:var(--line2)}
+.tab .t1{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .t2{font-size:11px;color:var(--faint);white-space:nowrap}
+.tab .badge{font-size:10px;padding:1px 6px;border-radius:999px;background:var(--bad);color:#fff;font-weight:700}
+.tab.ended{opacity:.6}
+/* layout */
+main{padding:18px 22px 60px;max-width:1700px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.s12{grid-column:span 12}.s8{grid-column:span 8}.s6{grid-column:span 6}.s4{grid-column:span 4}.s3{grid-column:span 3}
+@media(max-width:1180px){.s8,.s6,.s4{grid-column:span 12}.s3{grid-column:span 6}}
+@media(max-width:640px){.s3{grid-column:span 12}.top{flex-wrap:wrap}main{padding:14px 12px 50px}.tabs{padding:10px 12px 0}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);min-width:0}
+.card h3,.h{margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.h .r{font-weight:500;letter-spacing:0;text-transform:none;color:var(--faint);font-size:12px}
+.empty{color:var(--faint);padding:18px 6px;text-align:center;font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;border:1px solid var(--line2);font-size:11.5px;color:var(--muted);background:var(--panel2);white-space:nowrap}
+.chip.model{color:var(--info);border-color:color-mix(in srgb,var(--info) 40%,var(--line2))}
+.chip.ok{color:var(--ok)}.chip.bad{color:var(--bad)}.chip.warn{color:var(--warn)}
+/* stat tiles */
+.stat{display:flex;flex-direction:column;gap:3px}
+.stat .v{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.stat .l{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
+.stat .s{font-size:12px;color:var(--faint)}
+/* pipeline */
+.pipe{display:grid;grid-template-columns:repeat(6,1fr);gap:0}
+.stg{position:relative;padding:12px 14px 12px 22px;background:var(--panel2);border:1px solid var(--line);border-left:none;min-width:0;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%,14px 50%)}
+.stg:first-child{clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%);border-radius:10px 0 0 10px;padding-left:16px}
+.stg:last-child{clip-path:polygon(0 0,100% 0,100% 100%,0 100%,14px 50%);border-radius:0 10px 10px 0}
+.stg .n{font-weight:700;font-size:12px;letter-spacing:.1em;display:flex;align-items:center;gap:6px}
+.stg .m{font-size:11.5px;color:var(--faint);margin-top:2px}
+.stg.done{background:color-mix(in srgb,var(--c) 15%,var(--panel2))}
+.stg.done .n{color:var(--c)}
+.stg.active{background:linear-gradient(110deg,color-mix(in srgb,var(--c) 30%,var(--panel2)),color-mix(in srgb,var(--c) 12%,var(--panel2)),color-mix(in srgb,var(--c) 30%,var(--panel2)));background-size:240% 100%;animation:flow 3.2s linear infinite;box-shadow:inset 0 -3px 0 var(--c)}
+.stg.active .n{color:var(--text)}
+.stg.pending .n{color:var(--faint)}
+@keyframes flow{to{background-position:-240% 0}}
+@media(max-width:760px){.pipe{grid-template-columns:repeat(2,1fr);gap:6px}.stg,.stg:first-child,.stg:last-child{clip-path:none;border:1px solid var(--line);border-radius:10px;padding-left:14px}}
+/* crew */
+.crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.ag{display:grid;grid-template-columns:38px 1fr;gap:11px;padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);min-width:0}
+.ag.working{border-color:color-mix(in srgb,var(--c) 55%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 22%,transparent)}
+.av{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:13px;color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--panel));border:1px solid color-mix(in srgb,var(--c) 45%,var(--line));position:relative}
+.ag.working .av::after{content:"";position:absolute;inset:-4px;border-radius:14px;border:2px solid var(--c);opacity:.55;animation:ring 1.6s ease-out infinite}
+@keyframes ring{from{transform:scale(.9);opacity:.7}to{transform:scale(1.18);opacity:0}}
+.ag .nm{font-weight:650;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.ag .st{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:var(--faint)}
+.ag .st.working{color:var(--c)}.ag .st.done{color:var(--ok)}.ag .st.failed{color:var(--bad)}
+.ag .ti{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.3em;word-break:break-word}
+.ag .ft{display:flex;gap:10px;align-items:center;margin-top:6px;font-size:11.5px;color:var(--faint);flex-wrap:wrap}
+.spark{width:100%;height:20px;display:block}
+.ag .sp{margin-top:7px;opacity:.9}
+/* board */
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:900px){.cols{grid-template-columns:repeat(2,1fr)}}
+.col h4{margin:0 0 8px;font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}
+.tk{padding:8px 10px;border:1px solid var(--line);border-left:3px solid var(--c,var(--faint));border-radius:8px;background:var(--panel2);margin-bottom:7px;font-size:12.5px;min-width:0}
+.tk .id{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.tk .tt{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+/* tokens */
+.tokbar{display:flex;height:9px;border-radius:5px;overflow:hidden;background:var(--panel2);border:1px solid var(--line)}
+.tokbar i{display:block;height:100%}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:7px}
+.legend b{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+table.t th{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);text-align:right;font-weight:700;padding:4px 6px}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t td{padding:6px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.big{font-size:30px;font-weight:750;letter-spacing:-.02em}
+/* skills, gates, attention */
+.skills{display:flex;flex-wrap:wrap;gap:7px}
+.skill{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:9px;border:1px solid var(--line2);background:var(--panel2);font-size:12.5px}
+.skill b{font-family:var(--mono);font-size:11px;color:var(--build)}
+.skill.new{animation:glow 2.5s ease-out 1}
+@keyframes glow{from{box-shadow:0 0 0 3px color-mix(in srgb,var(--build) 55%,transparent)}to{box-shadow:none}}
+.li{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);font-size:12.5px}
+.li:first-child{border-top:none}
+.li .x{flex:1;min-width:0;word-break:break-word}
+.attn{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:linear-gradient(0deg,color-mix(in srgb,var(--bad) 7%,var(--panel)),var(--panel))}
+.attn .li .ic{color:var(--bad)}
+/* architecture + roadmap */
+.layer{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:start;margin-bottom:10px}
+.layer .ln{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);padding-top:7px;font-weight:700}
+.nodes{display:flex;flex-wrap:wrap;gap:7px}
+.nd{padding:6px 11px;border-radius:9px;border:1px solid var(--line2);font-size:12.5px;background:var(--panel2);color:var(--muted);cursor:default}
+.nd.planned{color:var(--text);border-color:var(--plan)}
+.nd.scaffolded{color:var(--text);border-color:var(--scaffold);background:color-mix(in srgb,var(--scaffold) 10%,var(--panel2))}
+.nd.built{color:var(--text);border-color:var(--build);background:color-mix(in srgb,var(--build) 12%,var(--panel2))}
+.nd.verified{color:var(--text);border-color:var(--verify);background:color-mix(in srgb,var(--verify) 14%,var(--panel2))}
+.nd.rework{color:var(--text);border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--panel2))}
+.nd.hl{outline:2px solid var(--info)}
+.road{display:grid;gap:8px}
+.rp{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;font-size:12.5px}
+.rp .num{font-family:var(--mono);color:var(--faint)}
+.prog{height:7px;border-radius:4px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin-top:4px}
+.prog i{display:block;height:100%;background:var(--verify)}
+/* log */
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.fchip{padding:3px 10px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);cursor:pointer;font-size:12px;color:var(--muted);user-select:none}
+.fchip.on{color:var(--text);border-color:var(--info);background:color-mix(in srgb,var(--info) 14%,var(--panel2))}
+input.q{background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:6px 11px;color:var(--text);min-width:180px;font:inherit;font-size:13px}
+.log{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+.ev{display:grid;grid-template-columns:62px 18px 150px 1fr;gap:9px;padding:6px 11px;border-top:1px solid var(--line);font-size:12.5px;cursor:pointer;align-items:start}
+.ev:first-child{border-top:none}
+.ev:hover{background:var(--panel2)}
+.ev .tm{font-family:var(--mono);color:var(--faint);font-size:11.5px}
+.ev .ag2{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .tx{min-width:0;word-break:break-word}
+.ev .tx small{color:var(--faint)}
+.ev pre{grid-column:1/-1;margin:6px 0 2px;padding:9px 11px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font:11.5px/1.5 var(--mono);color:var(--muted);overflow:auto;white-space:pre-wrap}
+.tone-plan{color:var(--plan)}.tone-build{color:var(--build)}.tone-verify{color:var(--verify)}.tone-bad{color:var(--bad)}.tone-warn{color:var(--warn)}.tone-info{color:var(--info)}.tone-ship{color:var(--ship)}.tone-ok{color:var(--ok)}
+/* overview cards */
+.sc{display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .15s,transform .15s}
+.sc:hover{border-color:var(--line2);transform:translateY(-1px)}
+.sc .hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.sc .ttl{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+.mini i{height:6px;border-radius:3px;background:var(--line2)}
+.mini i.done{background:var(--c)}.mini i.active{background:var(--c);animation:flow 2s linear infinite;box-shadow:0 0 8px var(--c)}
+.sc .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+.banner{background:color-mix(in srgb,var(--warn) 18%,var(--panel));border:1px solid var(--warn);color:var(--text);padding:8px 14px;border-radius:10px;margin-bottom:14px;font-size:13px}
+.overlay{position:fixed;inset:0;background:rgba(5,8,14,.72);display:grid;place-items:center;z-index:50}
+.overlay .box{background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:22px;width:min(440px,92vw);box-shadow:var(--shadow)}
+.overlay input{width:100%;margin:12px 0;background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:10px 12px;color:var(--text);font:inherit}
+.btn{background:var(--plan);color:#fff;border:none;border-radius:9px;padding:9px 16px;cursor:pointer;font-weight:650}
+.btn.sec{background:var(--panel2);color:var(--text);border:1px solid var(--line2)}
+footer{color:var(--faint);font-size:12px;text-align:center;padding:24px 0 8px}
+kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--panel2)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="logo"><i></i></div><div>Software Factory<small>Zerovity · Agent Console</small></div></div>
+  <div class="grow"></div>
+  <span class="pill" id="conn"><span class="dot off"></span><span>connecting…</span></span>
+  <span class="pill" id="srcpill" title="where events come from"></span>
+  <button class="iconbtn" id="btnTheme" title="Theme (t)">◐</button>
+</header>
+<nav class="tabs" id="tabs" role="tablist"></nav>
+<main id="view"></main>
+<footer id="foot"><kbd>o</kbd> overview · <kbd>1</kbd>–<kbd>9</kbd> sessions · <kbd>/</kbd> search · <kbd>p</kbd> pause log · <kbd>t</kbd> theme</footer>
+<div id="modal"></div>
+
+<script>
+/*MODEL-START*/
+const Model=(function(){
+'use strict';
+const STAGES=['PLAN','SCAFFOLD','BUILD','INTEGRATE','VERIFY','SHIP'];
+const MAX_EVENTS=1500;
+const ACTIVE_MS=45000, IDLE_MS=10*60000;
+
+function clean(n){return String(n||'').replace(/^zerovity[-:]/i,'')||'agent';}
+function groupOf(name){
+  const n=clean(name).toLowerCase();
+  if(/orchestrat|workflow/.test(n))return 'Orchestrator';
+  if(/security|governance|compliance|invariant/.test(n))return 'Govern';
+  if(/planner|roadmap|plan-check|architect|spec|framework/.test(n))return 'Plan';   // before Research: "roadmapper" contains "mapper"
+  if(/research|mapper|analy|intel|pattern|codebase|dependency|explore|advisor|assumption/.test(n))return 'Research';
+  if(/verif|review|check|audit|integration|nyquist|eval|tester|qa/.test(n))return 'Verify';
+  if(/exec|fixer|writer|build|refactor|tdd|e2e|debug|coder|general/.test(n))return 'Build';
+  return 'Other';
+}
+const GROUP_COLOR={Orchestrator:'#a78bfa',Govern:'#fb7185',Research:'#5ad1e6',Plan:'#7c9cff',Verify:'#34d399',Build:'#f5a524',Other:'#9aa7c7'};
+
+function newStore(){return {sessions:new Map()};}
+function keyOf(e){return (e.project||'project')+'::'+(e.session||'default');}
+
+function blank(key,e){
+  return {key,id:String(e.session||'default'),project:e.project||'project',host:e.host||'',platform:e.platform||'',
+    firstTs:0,lastTs:0,ended:false,endTs:0,command:'',stage:'',stages:{},shipped:false,
+    models:new Map(),declared:new Set(),usageSeries:[],hasUsage:false,cost:0,
+    agents:new Map(),skills:new Map(),tasks:new Map(),components:new Map(),edges:new Map(),layout:null,
+    roadmap:new Map(),plans:[],commits:[],gates:{passed:0,blocked:0,warn:0,recent:[]},attention:[],events:[],
+    counters:{events:0,tasksDone:0,tasksFailed:0,rework:0,verified:0,firstPass:0,plansDone:0,commits:0}};
+}
+
+function enterStage(s,name,ts){
+  name=String(name||'').toUpperCase(); if(!name)return;
+  if(s.stage&&s.stage!==name&&s.stages[s.stage]&&!s.stages[s.stage].end)s.stages[s.stage].end=ts;
+  let st=s.stages[name];
+  if(!st)st=s.stages[name]={start:ts,end:0,visits:0};
+  if(s.stage!==name){st.visits++;st.end=0;if(!st.start)st.start=ts;}
+  s.stage=name;
+}
+
+function bump(a,ts){
+  const m=Math.floor(ts/60000);
+  a.act[m]=(a.act[m]||0)+1;
+  for(const k of Object.keys(a.act))if(+k<m-45)delete a.act[k];
+}
+
+function touchAgent(s,name,e,ts){
+  let a=s.agents.get(name);
+  if(!a){a=s.agents.set(name,{name,group:groupOf(name),state:'idle',title:'',detail:'',runs:0,fails:0,model:'',tokens:{in:0,out:0,cache_read:0,cache_write:0},since:0,lastTs:0,totalMs:0,act:{},skills:new Set()}).get(name);}
+  a.lastTs=Math.max(a.lastTs,ts);
+  bump(a,ts);
+  if(e.model)a.model=e.model;
+  const st=String(e.status||'').toLowerCase();
+  if(e.title&&e.type!=='usage')a.title=e.title;
+  if(e.detail)a.detail=e.detail;
+  if(/^(running|working|start|started|in_progress|active)$/.test(st)){if(a.state!=='working')a.runs++;a.state='working';a.since=ts;}
+  else if(/^(done|complete|completed|success|passed|ok)$/.test(st)){if(a.state==='working'&&a.since)a.totalMs+=Math.max(0,ts-a.since);a.state='done';}
+  else if(/^(failed|error|blocked)$/.test(st)){a.state='failed';a.fails++;}
+  else if(a.state==='idle'||a.state==='done'){a.state='working';a.since=ts;if(!a.runs)a.runs=1;}
+  if(e.tokens&&e.type!=='usage'){for(const k of ['in','out','cache_read','cache_write'])a.tokens[k]+=Number(e.tokens[k])||0;}
+  if(e.durationMs)a.totalMs+=Number(e.durationMs)||0;
+}
+
+function addUsage(s,e){
+  const model=e.model||'unknown', t=e.tokens||{};
+  let m=s.models.get(model);
+  if(!m)m=s.models.set(model,{in:0,out:0,cache_read:0,cache_write:0,calls:0,cost:0}).get(model);
+  const pick=k=>Number(t[k])||0;
+  if(e.cumulative){m.in=pick('in');m.out=pick('out');m.cache_read=pick('cache_read');m.cache_write=pick('cache_write');if(e.calls!=null)m.calls=Number(e.calls)||m.calls;}
+  else{m.in+=pick('in');m.out+=pick('out');m.cache_read+=pick('cache_read');m.cache_write+=pick('cache_write');m.calls+=Number(e.calls)||1;}
+  if(typeof e.cost==='number'&&!e.cumulative){m.cost+=e.cost;s.cost+=e.cost;}
+  s.hasUsage=true;
+  const ts=Date.parse(e.ts)||Date.now();
+  s.usageSeries.push({ts,total:sessionTokens(s).total});
+  if(s.usageSeries.length>300)s.usageSeries.splice(0,s.usageSeries.length-300);
+}
+
+function sessionTokens(s){
+  const t={in:0,out:0,cache_read:0,cache_write:0,calls:0};
+  for(const m of s.models.values()){t.in+=m.in;t.out+=m.out;t.cache_read+=m.cache_read;t.cache_write+=m.cache_write;t.calls+=m.calls;}
+  t.total=t.in+t.out+t.cache_read+t.cache_write;
+  return t;
+}
+
+function primaryModel(s){
+  let best='',bo=-1;
+  for(const [k,m] of s.models){const w=m.out+m.in;if(w>bo&&k!=='unknown'){bo=w;best=k;}}
+  if(best)return best;
+  const d=[...s.declared];return d.length?d[d.length-1]:'';
+}
+
+function apply(s,e){
+  const ts=Date.parse(e.ts)||Date.now();
+  if(!s.firstTs||ts<s.firstTs)s.firstTs=ts;
+  if(ts>s.lastTs)s.lastTs=ts;
+  if(e.platform)s.platform=e.platform;
+  if(e.host)s.host=e.host;
+  s.counters.events++;
+  if(e.type!=='session'&&s.ended&&ts>s.endTs)s.ended=false;
+  if(e.source&&/^\//.test(e.source)&&(e.status==='running'||e.type==='phase'))s.command=e.source;
+  if(e.model)s.declared.add(e.model);
+  const ag=e.agent?String(e.agent):'';
+  const st=String(e.status||'').toLowerCase();
+
+  switch(e.type){
+    case 'session':
+      if(st==='ended'||st==='end'){s.ended=true;s.endTs=ts;}else{s.ended=false;}
+      break;
+    case 'phase':
+      enterStage(s,e.phase,ts);
+      if(st==='done'&&String(e.phase).toUpperCase()==='SHIP')s.shipped=true;
+      break;
+    case 'task':{
+      if(!e.task)break;
+      const prev=s.tasks.get(e.task);
+      const before=prev?prev.status:null;            // read before the update below mutates the same object
+      const cur=prev||{id:e.task,title:'',status:'queued',agent:'',component:''};
+      if(e.title)cur.title=e.title;
+      if(e.status)cur.status=st;
+      if(ag)cur.agent=clean(ag);
+      if(e.component)cur.component=e.component;
+      cur.ts=ts;
+      s.tasks.set(e.task,cur);
+      if(st==='done'&&before!=='done')s.counters.tasksDone++;
+      if(st==='failed'&&before!=='failed')s.counters.tasksFailed++;
+      break;}
+    case 'component':{
+      if(!e.component)break;
+      let c=s.components.get(e.component);
+      if(!c)c=s.components.set(e.component,{id:e.component,label:e.title||e.component,layer:'',state:'planned',reworked:false}).get(e.component);
+      if(e.title)c.label=e.title;
+      const ns=String(e.state||'').toLowerCase();
+      if(ns&&ns!==c.state){
+        if(ns==='rework'){s.counters.rework++;c.reworked=true;}
+        if(ns==='verified'){s.counters.verified++;if(!c.reworked)s.counters.firstPass++;}
+        c.state=ns;
+      }
+      break;}
+    case 'edge':
+      if(e.from&&e.to)s.edges.set(e.from+'>'+e.to,{from:e.from,to:e.to,state:e.state||''});
+      break;
+    case 'layout':{
+      const layers=Array.isArray(e.layers)?e.layers:[];
+      s.layout={appName:e.appName||'',layers};
+      for(const L of layers)for(const nd of (L.nodes||[])){
+        const id=nd[0],label=nd[1]||nd[0];
+        const c=s.components.get(id);
+        if(c){c.layer=L.name||'';c.label=label;}
+        else s.components.set(id,{id,label,layer:L.name||'',state:'ghost',reworked:false});
+      }
+      for(const pair of (e.edges||[]))if(pair&&pair[0]&&pair[1])s.edges.set(pair[0]+'>'+pair[1],{from:pair[0],to:pair[1],state:''});
+      break;}
+    case 'skill':{
+      const name=e.skill||'';
+      if(!name)break;
+      let k=s.skills.get(name);
+      if(!k)k=s.skills.set(name,{name,count:0,lastTs:0,agents:new Set(),firstTs:ts}).get(name);
+      k.count++;k.lastTs=ts;if(ag)k.agents.add(clean(ag));
+      if(ag){const a=s.agents.get(ag);if(a)a.skills.add(name);}
+      break;}
+    case 'usage':
+      addUsage(s,e);
+      if(ag&&e.scope==='agent'){const a=s.agents.get(ag);if(a&&e.tokens)for(const k of ['in','out','cache_read','cache_write'])a.tokens[k]=Number(e.tokens[k])||a.tokens[k];}
+      break;
+    case 'roadmap':{
+      const k=String(e.phaseNumber==null?'':e.phaseNumber);
+      if(!k)break;
+      let p=s.roadmap.get(k);
+      if(!p)p=s.roadmap.set(k,{number:k,name:'',status:'planned',plans:0,plansDone:0,start:0,end:0}).get(k);
+      if(e.phaseName)p.name=e.phaseName;
+      if(e.plans!=null&&!isNaN(e.plans))p.plans=Number(e.plans);
+      if(st){p.status=st;if(st==='running'&&!p.start)p.start=ts;if(st==='done')p.end=ts;}
+      break;}
+    case 'plan':{
+      s.counters.plansDone++;
+      s.plans.unshift({ts,phase:e.phaseNumber,plan:e.plan,tasks:e.tasks,files:e.files,durationMin:e.durationMin,title:e.title});
+      if(s.plans.length>200)s.plans.pop();
+      const p=s.roadmap.get(String(e.phaseNumber==null?'':e.phaseNumber));
+      if(p)p.plansDone++;
+      break;}
+    case 'commit':
+      s.counters.commits++;
+      s.commits.unshift({ts,title:e.title||'',files:e.files,agent:clean(ag)});
+      if(s.commits.length>100)s.commits.pop();
+      break;
+    case 'gate':{
+      const g=s.gates;
+      if(st==='passed')g.passed++;else if(st==='blocked'||st==='failed')g.blocked++;else if(st==='warn')g.warn++;
+      g.recent.unshift({ts,gate:e.gate||'gate',status:st,title:e.title||'',detail:e.detail||''});
+      if(g.recent.length>40)g.recent.pop();
+      break;}
+    case 'attention':{
+      const level=e.level||'waiting';
+      if(st==='resolved'||st==='closed'){
+        for(let i=s.attention.length-1;i>=0;i--){const a=s.attention[i];if(a.open&&a.level===level&&(!e.title||a.title===e.title||e.title==='resumed')){a.open=false;a.resolvedTs=ts;break;}}
+      }else{
+        s.attention.push({level,title:e.title||'needs attention',detail:e.detail||'',ts,open:true});
+        if(s.attention.length>60)s.attention.shift();
+      }
+      break;}
+    default:break;
+  }
+  if(ag&&!/^(session|usage|roadmap|plan|attention|skill|commit|gate)$/.test(e.type||''))touchAgent(s,ag,e,ts);
+  else if(ag&&e.type==='skill'&&!s.agents.has(ag))touchAgent(s,ag,{type:'log',title:e.title},ts);
+
+  s.events.push({id:e.id,ts,type:e.type||'log',agent:ag,status:st,title:e.title||'',detail:e.detail||'',phase:e.phase||'',model:e.model||'',skill:e.skill||'',gate:e.gate||'',level:e.level||'',raw:e});
+  if(s.events.length>MAX_EVENTS)s.events.splice(0,s.events.length-MAX_EVENTS);
+}
+
+function ingest(store,e){
+  if(!e||typeof e!=='object')return null;
+  if(e.type==='reset'){store.sessions.clear();return null;}
+  const k=keyOf(e);
+  let s=store.sessions.get(k);
+  if(!s)s=store.sessions.set(k,blank(k,e)).get(k);
+  apply(s,e);
+  return s;
+}
+
+function effectiveAgentState(a,now){
+  if(a.state==='working'&&now-a.lastTs>120000)return 'idle';
+  if(a.state==='done'&&now-a.lastTs>600000)return 'idle';
+  return a.state;
+}
+
+function openAttention(s){return s.attention.filter(a=>a.open);}
+
+function sessionState(s,now){
+  if(s.ended)return 'ended';
+  if(openAttention(s).length)return 'attention';
+  const age=now-s.lastTs;
+  if(age<ACTIVE_MS)return 'active';
+  if(age<IDLE_MS)return 'idle';
+  return 'stale';
+}
+
+function pipeline(s){
+  const cur=STAGES.indexOf(s.stage);
+  return STAGES.map((name,i)=>{
+    const st=s.stages[name];
+    let state='pending';
+    if(s.shipped||(cur>=0&&i<cur))state='done';
+    else if(i===cur)state='active';
+    const ms=st?((st.end||(state==='active'?Date.now():st.start))-st.start):0;
+    return {name,state,ms:st?Math.max(0,ms):0,visits:st?st.visits:0,visited:!!st};
+  });
+}
+
+function overview(store,now){
+  const o={sessions:store.sessions.size,active:0,attention:0,ended:0,agentsWorking:0,tasksDone:0,commits:0,gatesBlocked:0,gatesPassed:0,rework:0,verified:0,firstPass:0,plansDone:0,
+    tokens:{in:0,out:0,cache_read:0,cache_write:0,total:0},models:new Map(),cost:0,hasUsage:false};
+  for(const s of store.sessions.values()){
+    const st=sessionState(s,now);
+    if(st==='active')o.active++;
+    if(st==='attention')o.attention++;
+    if(st==='ended')o.ended++;
+    for(const a of s.agents.values())if(effectiveAgentState(a,now)==='working')o.agentsWorking++;
+    o.tasksDone+=s.counters.tasksDone;o.commits+=s.counters.commits;o.rework+=s.counters.rework;o.verified+=s.counters.verified;o.firstPass+=s.counters.firstPass;o.plansDone+=s.counters.plansDone;
+    o.gatesBlocked+=s.gates.blocked;o.gatesPassed+=s.gates.passed;o.cost+=s.cost;
+    if(s.hasUsage)o.hasUsage=true;
+    for(const [k,m] of s.models){
+      let t=o.models.get(k);
+      if(!t)t=o.models.set(k,{in:0,out:0,cache_read:0,cache_write:0,calls:0}).get(k);
+      t.in+=m.in;t.out+=m.out;t.cache_read+=m.cache_read;t.cache_write+=m.cache_write;t.calls+=m.calls;
+      o.tokens.in+=m.in;o.tokens.out+=m.out;o.tokens.cache_read+=m.cache_read;o.tokens.cache_write+=m.cache_write;
+    }
+  }
+  o.tokens.total=o.tokens.in+o.tokens.out+o.tokens.cache_read+o.tokens.cache_write;
+  return o;
+}
+
+function fmtTok(n){n=Number(n)||0;if(n>=1e9)return (n/1e9).toFixed(2)+'B';if(n>=1e6)return (n/1e6).toFixed(n>=1e7?1:2)+'M';if(n>=1e3)return (n/1e3).toFixed(n>=1e4?0:1)+'k';return String(Math.round(n));}
+function dur(ms){ms=Math.max(0,ms);const s=Math.round(ms/1000);if(s<60)return s+'s';const m=Math.floor(s/60);if(m<60)return m+'m '+(s%60)+'s';const h=Math.floor(m/60);return h+'h '+(m%60)+'m';}
+function shortId(id){const x=String(id||'').replace(/[^A-Za-z0-9]/g,'');return x.length>6?x.slice(0,6):(x||'main');}
+function label(s){return s.project+(s.platform?' · '+s.platform:'')+(s.id&&s.id!=='default'?' · '+shortId(s.id):'');}
+
+function report(s,now){
+  const t=sessionTokens(s),L=[];
+  L.push('# '+label(s));
+  L.push('');
+  L.push('- Status: '+sessionState(s,now)+(s.command?' · '+s.command:''));
+  L.push('- Model: '+(primaryModel(s)||'n/a')+(s.hasUsage?' · tokens '+fmtTok(t.total)+' (in '+fmtTok(t.in)+', out '+fmtTok(t.out)+', cache '+fmtTok(t.cache_read+t.cache_write)+')':''));
+  L.push('- Elapsed: '+dur((s.ended?s.endTs:now)-s.firstTs));
+  L.push('- Tasks done: '+s.counters.tasksDone+' · Plans: '+s.counters.plansDone+' · Commits: '+s.counters.commits+' · Rework: '+s.counters.rework);
+  L.push('- Gates: '+s.gates.passed+' passed, '+s.gates.blocked+' blocked, '+s.gates.warn+' warnings');
+  L.push('');L.push('## Stages');
+  for(const p of pipeline(s))L.push('- '+p.name+': '+p.state+(p.ms?' ('+dur(p.ms)+')':''));
+  if(s.agents.size){L.push('');L.push('## Agents');for(const a of s.agents.values())L.push('- '+clean(a.name)+': '+a.state+', '+a.runs+' run(s)'+(a.model?', '+a.model:''));}
+  if(s.skills.size){L.push('');L.push('## Skills used');for(const k of s.skills.values())L.push('- '+k.name+' x'+k.count);}
+  if(s.commits.length){L.push('');L.push('## Commits');for(const c of s.commits.slice(0,15))L.push('- '+c.title);}
+  return L.join('\n');
+}
+
+return {STAGES,GROUP_COLOR,clean,groupOf,newStore,ingest,keyOf,sessionState,effectiveAgentState,sessionTokens,primaryModel,openAttention,pipeline,overview,fmtTok,dur,shortId,label,report};
+})();
+/*MODEL-END*/
+
+/* ═════════════════════════════ UI ═════════════════════════════ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"'`]/g,c=>'&#'+c.charCodeAt(0)+';');
+const store=Model.newStore();
+const ui={active:'overview',types:new Set(),q:'',paused:false,showEnded:true,theme:'dark',demo:false,conn:'connecting',mode:'',auth:false,seen:new Set(),logOpen:new Set()};
+const STAGE_COLOR={PLAN:'var(--plan)',SCAFFOLD:'var(--scaffold)',BUILD:'var(--build)',INTEGRATE:'var(--integrate)',VERIFY:'var(--verify)',SHIP:'var(--ship)'};
+const ICON={
+  check:'M5 12l5 5L20 7',x:'M6 6l12 12M18 6L6 18',alert:'M12 4l9 16H3L12 4zM12 10v5M12 18v.5',bolt:'M13 2L4 14h7l-1 8 9-12h-7l1-8z',
+  commit:'M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM3 12h5.5M15.5 12H21',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z',
+  book:'M5 4h10a3 3 0 013 3v13H8a3 3 0 01-3-3V4z',play:'M8 5v14l11-7z',layers:'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5',clock:'M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z',
+  user:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',dot:'M12 12h.01',flag:'M5 21V4h11l-1 4 1 4H5',chat:'M4 5h16v11H9l-5 4V5z'
+};
+const ic=(n,sz)=>'<svg viewBox="0 0 24 24" width="'+(sz||14)+'" height="'+(sz||14)+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+(ICON[n]||ICON.dot)+'"/></svg>';
+const now=()=>Date.now();
+const ago=ts=>{const s=Math.max(0,(now()-ts)/1000);return s<5?'now':s<60?Math.round(s)+'s ago':s<3600?Math.round(s/60)+'m ago':s<86400?Math.round(s/3600)+'h ago':Math.round(s/86400)+'d ago';};
+const clock=ts=>{const d=new Date(ts);return d.toTimeString().slice(0,8);};
+const color=g=>Model.GROUP_COLOR[g]||Model.GROUP_COLOR.Other;
+
+function prefGet(k,d){try{const v=localStorage.getItem('zv.'+k);return v==null?d:v;}catch(_){return d;}}
+function prefSet(k,v){try{localStorage.setItem('zv.'+k,v);}catch(_){}}
+
+const cache=new Map();
+function setHtml(id,html){
+  const el=document.getElementById(id);
+  if(!el)return null;
+  if(cache.get(id)===html)return el;
+  cache.set(id,html);
+  el.innerHTML=html;
+  return el;
+}
+
+/* ── sections (pure: model -> html) ───────────────────────────────────────── */
+function stageDot(state){return state==='done'?ic('check',12):state==='active'?ic('play',11):'';}
+
+function secHead(s){
+  const t=Model.sessionTokens(s),st=Model.sessionState(s,now()),pm=Model.primaryModel(s);
+  const models=[...s.models.keys()].filter(k=>k!=='unknown');
+  const open=Model.openAttention(s).length;
+  return '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;justify-content:space-between">'+
+    '<div style="min-width:0"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="dot '+(st==='active'?'live':st==='attention'?'bad':st==='idle'?'idle':'off')+'"></span>'+
+    '<span style="font-size:20px;font-weight:700">'+esc(s.project)+'</span>'+
+    (s.platform?'<span class="chip">'+esc(s.platform)+'</span>':'')+
+    '<span class="chip '+(st==='attention'?'bad':st==='active'?'ok':'')+'">'+esc(st)+'</span>'+
+    (pm?'<span class="chip model" title="primary model">'+ic('bolt',12)+esc(pm)+'</span>':'<span class="chip" title="this tool does not report the model">model n/a</span>')+
+    (models.length>1?models.filter(m=>m!==pm).slice(0,3).map(m=>'<span class="chip model">'+esc(m)+'</span>').join(''):'')+'</div>'+
+    '<div class="muted" style="margin-top:5px;font-size:12.5px">'+(s.command?'<span class="mono">'+esc(s.command)+'</span> · ':'')+'session <span class="mono">'+esc(Model.shortId(s.id))+'</span>'+(s.host?' · '+esc(s.host):'')+' · started '+ago(s.firstTs)+' · last activity '+ago(s.lastTs)+'</div></div>'+
+    '<div style="display:flex;gap:26px;flex-wrap:wrap">'+
+      '<div class="stat"><span class="v">'+esc(Model.dur((s.ended?s.endTs:now())-s.firstTs))+'</span><span class="l">elapsed</span></div>'+
+      '<div class="stat"><span class="v">'+(s.hasUsage?esc(Model.fmtTok(t.total)):'—')+'</span><span class="l">tokens</span><span class="s">'+(s.hasUsage?'in '+Model.fmtTok(t.in)+' · out '+Model.fmtTok(t.out):'not reported')+'</span></div>'+
+      '<div class="stat"><span class="v">'+s.counters.tasksDone+'</span><span class="l">tasks done</span><span class="s">'+s.counters.commits+' commits</span></div>'+
+      '<div class="stat"><span class="v '+(open?'tone-bad':'')+'">'+open+'</span><span class="l">need you</span></div>'+
+    '</div></div>';
+}
+
+function secAttention(s){
+  const open=Model.openAttention(s);
+  const failed=[...s.agents.values()].filter(a=>Model.effectiveAgentState(a,now())==='failed');
+  if(!open.length&&!failed.length)return '';
+  return '<div class="card attn"><h3>Needs attention <span class="r">'+(open.length+failed.length)+' open</span></h3>'+
+    open.map(a=>'<div class="li"><span class="ic">'+ic(a.level==='blocker'?'alert':'user',15)+'</span><div class="x"><b>'+esc(a.level==='waiting'?'Waiting for you':a.level==='blocker'?'Blocker':a.level)+'</b> — '+esc(a.title)+(a.detail?'<div class="faint">'+esc(a.detail)+'</div>':'')+'</div><span class="faint">'+ago(a.ts)+'</span></div>').join('')+
+    failed.map(a=>'<div class="li"><span class="ic">'+ic('x',15)+'</span><div class="x"><b>'+esc(Model.clean(a.name))+'</b> failed — '+esc(a.title)+'</div><span class="faint">'+ago(a.lastTs)+'</span></div>').join('')+'</div>';
+}
+
+function secPipe(s){
+  const p=Model.pipeline(s);
+  const cur=p.find(x=>x.state==='active');
+  return '<h3>Factory line <span class="r">'+(s.shipped?'shipped':cur?'now: '+esc(cur.name.toLowerCase()):'waiting for the first phase')+'</span></h3>'+
+    '<div class="pipe">'+p.map(x=>'<div class="stg '+x.state+'" style="--c:'+STAGE_COLOR[x.name]+'"><div class="n">'+stageDot(x.state)+x.name+'</div><div class="m">'+
+      (x.visited?(x.state==='active'?'running ':'')+esc(Model.dur(x.ms))+(x.visits>1?' · ×'+x.visits:''):'—')+'</div></div>').join('')+'</div>';
+}
+
+function sparkSvg(a,w,h){
+  const m=Math.floor(now()/60000),n=30,vals=[];
+  for(let i=n-1;i>=0;i--)vals.push(a.act[m-i]||0);
+  const mx=Math.max(1,...vals);
+  const pts=vals.map((v,i)=>(i*(w/(n-1))).toFixed(1)+','+(h-1-(v/mx)*(h-3)).toFixed(1)).join(' ');
+  return '<svg class="spark" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><polyline points="'+pts+'" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+}
+
+function secCrew(s){
+  const list=[...s.agents.values()].sort((a,b)=>{
+    const w=x=>Model.effectiveAgentState(x,now())==='working'?0:Model.effectiveAgentState(x,now())==='failed'?1:2;
+    return w(a)-w(b)||b.lastTs-a.lastTs;
+  });
+  const working=list.filter(a=>Model.effectiveAgentState(a,now())==='working').length;
+  const head='<h3>Crew <span class="r">'+working+' working · '+list.length+' seen</span></h3>';
+  if(!list.length)return head+'<div class="empty">No agent has reported yet. Agents appear here as workflows spawn them.</div>';
+  return head+'<div class="crew">'+list.map(a=>{
+    const st=Model.effectiveAgentState(a,now()),c=color(a.group),nm=Model.clean(a.name);
+    const tk=a.tokens.in+a.tokens.out+a.tokens.cache_read+a.tokens.cache_write;
+    return '<div class="ag '+st+'" style="--c:'+c+'"><div class="av">'+esc(nm.split('-').map(x=>x[0]||'').join('').slice(0,2).toUpperCase())+'</div><div style="min-width:0">'+
+      '<div class="nm">'+esc(nm)+'<span class="st '+st+'">'+esc(st)+'</span></div>'+
+      '<div class="ti">'+(esc(a.title)||'<span class="faint">idle</span>')+'</div>'+
+      '<div class="ft"><span class="chip" style="padding:0 7px">'+esc(a.group)+'</span>'+
+        (a.model?'<span class="chip model" style="padding:0 7px">'+esc(a.model)+'</span>':'')+
+        '<span>'+a.runs+' run'+(a.runs===1?'':'s')+(a.fails?' · <b class="tone-bad">'+a.fails+' failed</b>':'')+'</span>'+
+        (tk?'<span title="tokens attributed to this agent">'+Model.fmtTok(tk)+' tok</span>':'')+
+        (a.skills.size?'<span title="'+esc([...a.skills].join(', '))+'" style="display:inline-flex;gap:4px;align-items:center">'+ic('book',11)+a.skills.size+' skill'+(a.skills.size===1?'':'s')+'</span>':'')+
+        '</div><div class="sp" style="color:'+c+'" title="activity, last 30 min">'+sparkSvg(a,200,20)+'</div></div></div>';
+  }).join('')+'</div>';
+}
+
+function secUsage(s){
+  const t=Model.sessionTokens(s);
+  if(!s.hasUsage){
+    return '<h3>Models &amp; tokens</h3><div class="empty">No token usage reported'+(s.platform?' by '+esc(s.platform):'')+'.<br><span class="faint">Claude Code (via transcript) and OpenCode report tokens; other tools report the model only when they expose it.</span>'+
+      (Model.primaryModel(s)?'<div style="margin-top:10px"><span class="chip model">'+esc(Model.primaryModel(s))+'</span></div>':'')+'</div>';
+  }
+  const tot=Math.max(1,t.total);
+  const seg=(v,c,l)=>'<i title="'+l+' '+Model.fmtTok(v)+'" style="width:'+(100*v/tot).toFixed(2)+'%;background:'+c+'"></i>';
+  const rows=[...s.models.entries()].sort((a,b)=>(b[1].in+b[1].out)-(a[1].in+a[1].out));
+  const series=s.usageSeries.slice(-60);
+  let spark='';
+  if(series.length>1){
+    const mx=Math.max(...series.map(p=>p.total)),mn=Math.min(...series.map(p=>p.total)),w=300,h=44;
+    const pts=series.map((p,i)=>(i*(w/(series.length-1))).toFixed(1)+','+(h-3-((p.total-mn)/Math.max(1,mx-mn))*(h-8)).toFixed(1)).join(' ');
+    spark='<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" style="width:100%;height:44px;color:var(--info);margin-top:8px"><polyline points="'+pts+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  }
+  return '<h3>Models &amp; tokens <span class="r">'+t.calls+' calls'+(s.cost?' · $'+s.cost.toFixed(2):'')+'</span></h3>'+
+    '<div class="big">'+Model.fmtTok(t.total)+'</div><div class="muted" style="margin-bottom:10px;font-size:12.5px">tokens this session</div>'+
+    '<div class="tokbar">'+seg(t.in,'var(--plan)','input')+seg(t.out,'var(--build)','output')+seg(t.cache_read,'var(--verify)','cache read')+seg(t.cache_write,'var(--ship)','cache write')+'</div>'+
+    '<div class="legend"><span><b style="background:var(--plan)"></b>in '+Model.fmtTok(t.in)+'</span><span><b style="background:var(--build)"></b>out '+Model.fmtTok(t.out)+'</span><span><b style="background:var(--verify)"></b>cache read '+Model.fmtTok(t.cache_read)+'</span><span><b style="background:var(--ship)"></b>cache write '+Model.fmtTok(t.cache_write)+'</span></div>'+spark+
+    '<table class="t" style="margin-top:10px"><tr><th>model</th><th>calls</th><th>in</th><th>out</th><th>cache</th></tr>'+
+    rows.map(([k,m])=>'<tr><td class="mono" style="font-size:12px">'+esc(k)+'</td><td>'+m.calls+'</td><td>'+Model.fmtTok(m.in)+'</td><td>'+Model.fmtTok(m.out)+'</td><td>'+Model.fmtTok(m.cache_read+m.cache_write)+'</td></tr>').join('')+'</table>';
+}
+
+function secBoard(s){
+  const cols=[['queued','Queued','var(--faint)'],['running','Running','var(--build)'],['done','Done','var(--ok)'],['failed','Failed','var(--bad)']];
+  const tasks=[...s.tasks.values()].sort((a,b)=>b.ts-a.ts);
+  if(!tasks.length)return '<h3>Task board</h3><div class="empty">No tasks yet. They appear when a plan is executed.</div>';
+  return '<h3>Task board <span class="r">'+s.counters.tasksDone+' done'+(s.counters.tasksFailed?' · '+s.counters.tasksFailed+' failed':'')+'</span></h3><div class="cols">'+
+    cols.map(([k,l,c])=>{
+      const items=tasks.filter(t=>t.status===k||(k==='running'&&/^(working|in_progress)$/.test(t.status)));
+      return '<div class="col"><h4><span>'+l+'</span><span>'+items.length+'</span></h4>'+items.slice(0,7).map(t=>'<div class="tk" style="--c:'+c+'"><div class="id">'+esc(t.id)+(t.agent?' · '+esc(t.agent):'')+'</div><div class="tt">'+esc(t.title||'')+'</div></div>').join('')+(items.length>7?'<div class="faint" style="font-size:12px">+'+(items.length-7)+' more</div>':'')+'</div>';
+    }).join('')+'</div>';
+}
+
+function secSkills(s){
+  const list=[...s.skills.values()].sort((a,b)=>b.lastTs-a.lastTs);
+  if(!list.length)return '<h3>Skills used</h3><div class="empty">No skill has been used yet.</div>';
+  return '<h3>Skills used <span class="r">'+list.length+' skills · '+list.reduce((a,k)=>a+k.count,0)+' uses</span></h3><div class="skills">'+
+    list.map(k=>'<span class="skill'+(now()-k.lastTs<8000?' new':'')+'" title="'+esc([...k.agents].join(', ')||'')+' · '+ago(k.lastTs)+'">'+ic('book',12)+esc(k.name)+(k.count>1?'<b>×'+k.count+'</b>':'')+'</span>').join('')+'</div>';
+}
+
+function secGates(s){
+  const g=s.gates;
+  const total=g.passed+g.blocked+g.warn;
+  return '<h3>Quality gates <span class="r">'+g.passed+' passed · '+g.blocked+' blocked'+(g.warn?' · '+g.warn+' warn':'')+'</span></h3>'+
+    (!total?'<div class="empty">Secret scan and invariant checks report here.</div>':
+      g.recent.slice(0,6).map(x=>'<div class="li"><span class="'+(x.status==='passed'?'tone-ok':x.status==='warn'?'tone-warn':'tone-bad')+'">'+ic(x.status==='passed'?'check':x.status==='warn'?'alert':'shield',14)+'</span><div class="x"><b>'+esc(x.gate)+'</b> '+esc(x.title)+(x.detail?'<div class="faint">'+esc(x.detail)+'</div>':'')+'</div><span class="faint">'+ago(x.ts)+'</span></div>').join(''));
+}
+
+function secRoadmap(s){
+  const list=[...s.roadmap.values()].sort((a,b)=>parseFloat(a.number)-parseFloat(b.number));
+  const commits=s.commits.slice(0,5);
+  if(!list.length&&!commits.length)return '<h3>Roadmap &amp; delivery</h3><div class="empty">Roadmap phases and commits appear as plans are executed.</div>';
+  return '<h3>Roadmap &amp; delivery <span class="r">'+s.counters.plansDone+' plans · '+s.counters.commits+' commits</span></h3>'+
+    (list.length?'<div class="road">'+list.map(p=>{
+      const pct=p.status==='done'?100:p.plans?Math.min(100,Math.round(100*p.plansDone/p.plans)):0;
+      return '<div class="rp"><span class="num">P'+esc(p.number)+'</span><div><div>'+esc(p.name||'phase '+p.number)+'</div><div class="prog"><i style="width:'+pct+'%"></i></div></div><span class="chip '+(p.status==='done'?'ok':p.status==='running'?'warn':'')+'">'+esc(p.status)+(p.plans?' · '+p.plansDone+'/'+p.plans:'')+'</span></div>';
+    }).join('')+'</div>':'')+
+    (commits.length?'<div style="margin-top:12px">'+commits.map(c=>'<div class="li"><span class="tone-info">'+ic('commit',14)+'</span><div class="x">'+esc(c.title)+'</div><span class="faint">'+ago(c.ts)+'</span></div>').join('')+'</div>':'');
+}
+
+function secArch(s){
+  if(!s.components.size)return '';
+  const byLayer=new Map();
+  for(const c of s.components.values()){const k=c.layer||'Components';if(!byLayer.has(k))byLayer.set(k,[]);byLayer.get(k).push(c);}
+  const n=[...s.components.values()];
+  const done=n.filter(c=>c.state==='verified').length;
+  return '<h3>Application map'+(s.layout&&s.layout.appName?' · '+esc(s.layout.appName):'')+' <span class="r">'+done+'/'+n.length+' verified · '+s.counters.rework+' rework</span></h3>'+
+    [...byLayer.entries()].map(([l,cs])=>'<div class="layer"><div class="ln">'+esc(l)+'</div><div class="nodes">'+cs.map(c=>'<span class="nd '+esc(c.state)+'" data-comp="'+esc(c.id)+'" title="'+esc(c.id+' · '+c.state)+'">'+esc(c.label)+'</span>').join('')+'</div></div>').join('');
+}
+
+/** A readable one-liner for any event, including typed ones that carry no title (skill, component, roadmap, ...). */
+function evText(e){
+  const r=e.raw||{};
+  switch(e.type){
+    case 'skill':return 'used skill · '+(e.skill||r.skill||'');
+    case 'component':return (r.title||r.component||'component')+' → '+(r.state||'updated');
+    case 'edge':return (r.from||'?')+' → '+(r.to||'?')+(r.state?' ('+r.state+')':'');
+    case 'phase':return 'entered '+String(e.phase||r.phase||'').toUpperCase()+(e.title?' · '+e.title:'');
+    case 'roadmap':return e.title||('phase '+(r.phaseNumber||'?')+(r.phaseName?' · '+r.phaseName:'')+' '+(r.status||''));
+    case 'layout':return 'application architecture declared'+(r.appName?' · '+r.appName:'');
+    case 'session':return e.title||('session '+(e.status||''));
+    case 'task':return (r.task?r.task+' · ':'')+(e.title||e.status||'task')+(e.status?' ['+e.status+']':'');
+    case 'agent':return (e.title||'agent')+(e.status?' ['+e.status+']':'');
+    default:return e.title||e.type;
+  }
+}
+
+const TYPE_TONE={phase:['tone-plan','layers'],agent:['tone-build','user'],task:['tone-build','check'],component:['tone-verify','layers'],skill:['tone-build','book'],usage:['tone-info','bolt'],gate:['tone-warn','shield'],commit:['tone-info','commit'],roadmap:['tone-plan','flag'],plan:['tone-verify','check'],attention:['tone-bad','alert'],session:['tone-ship','play'],log:['','chat'],layout:['tone-plan','layers'],edge:['tone-plan','layers']};
+function evRow(e,i){
+  const [tone,icon]=TYPE_TONE[e.type]||['','chat'];
+  const bad=/^(failed|blocked|error)$/.test(e.status)||(e.type==='gate'&&e.status!=='passed');
+  const key=(e.id||('i'+i));
+  const open=ui.logOpen.has(key);
+  let txt=esc(evText(e));
+  if(e.type==='usage'&&e.raw&&e.raw.tokens)txt='tokens · '+esc(e.model||'')+' <small>in '+Model.fmtTok(e.raw.tokens.in)+' out '+Model.fmtTok(e.raw.tokens.out)+'</small>';
+  else if(e.detail)txt+=' <small>'+esc(e.detail)+'</small>';
+  return '<div class="ev" data-k="'+esc(key)+'"><span class="tm">'+clock(e.ts)+'</span><span class="'+(bad?'tone-bad':tone)+'">'+ic(bad?'alert':icon,14)+'</span><span class="ag2" title="'+esc(e.agent)+'">'+esc(e.agent?Model.clean(e.agent):e.type)+'</span><span class="tx">'+txt+'</span>'+
+    (open?'<pre>'+esc(JSON.stringify(e.raw,null,2))+'</pre>':'')+'</div>';
+}
+
+const FILTERS=[['agent','Agents'],['skill','Skills'],['task','Tasks'],['phase','Phases'],['gate','Gates'],['commit','Commits'],['usage','Tokens'],['attention','Attention']];
+function logList(s){
+  let ev=s.events;
+  if(ui.types.size)ev=ev.filter(e=>ui.types.has(e.type)||(ui.types.has('agent')&&e.agent&&e.type==='log'));
+  if(ui.q){const q=ui.q.toLowerCase();ev=ev.filter(e=>(e.title+' '+e.detail+' '+e.agent+' '+e.type+' '+e.skill+' '+e.model).toLowerCase().includes(q));}
+  const last=ev.slice(-250).reverse();
+  return last.length?last.map(evRow).join(''):'<div class="empty">No matching events.</div>';
+}
+
+/* ── views ────────────────────────────────────────────────────────────────── */
+function buildSession(s){
+  view.innerHTML=
+    '<div class="grid">'+
+    '<div class="card s12" id="sHead"></div><div class="s12" id="sAttn"></div>'+
+    '<div class="card s12" id="sPipe"></div>'+
+    '<div class="card s8" id="sCrew"></div><div class="card s4" id="sUsage"></div>'+
+    '<div class="card s8" id="sBoard"></div><div style="display:grid;gap:14px;align-content:start" class="s4"><div class="card" id="sSkills"></div><div class="card" id="sGates"></div></div>'+
+    '<div class="card s12" id="sRoad"></div><div class="card s12" id="sArchWrap" style="display:none"><div id="sArch"></div></div>'+
+    '<div class="card s12"><h3>Event stream <span class="r"><button class="fchip" id="btnReport">Copy report</button> <button class="fchip" id="btnJson">Download JSON</button></span></h3>'+
+      '<div class="bar" id="fbar">'+FILTERS.map(f=>'<span class="fchip" data-f="'+f[0]+'">'+f[1]+'</span>').join('')+'<span class="grow"></span><input class="q" id="q" placeholder="Search events ( / )" value="'+esc(ui.q)+'"><span class="fchip" id="btnPause">Pause</span></div>'+
+      '<div class="log" id="log"></div></div>'+
+    '</div>';
+  cache.clear();
+  $('#q').addEventListener('input',e=>{ui.q=e.target.value;updateLog();});
+  $('#fbar').addEventListener('click',e=>{const f=e.target.getAttribute&&e.target.getAttribute('data-f');if(f){ui.types.has(f)?ui.types.delete(f):ui.types.add(f);updateLog();}});
+  $('#btnPause').addEventListener('click',()=>{ui.paused=!ui.paused;updateLog();});
+  $('#log').addEventListener('click',e=>{let n=e.target;while(n&&!(n.getAttribute&&n.getAttribute('data-k')))n=n.parentNode;if(n){const k=n.getAttribute('data-k');ui.logOpen.has(k)?ui.logOpen.delete(k):ui.logOpen.add(k);updateLog(true);}});
+  $('#btnReport').addEventListener('click',()=>{const s=store.sessions.get(ui.active);if(!s)return;const t=Model.report(s,now());try{navigator.clipboard.writeText(t);toast('Report copied');}catch(_){toast('Copy not available');}});
+  $('#btnJson').addEventListener('click',()=>{const s=store.sessions.get(ui.active);if(!s)return;const blob=new Blob([s.events.map(e=>JSON.stringify(e.raw)).join('\n')],{type:'application/x-ndjson'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='zerovity-'+Model.shortId(s.id)+'.jsonl';a.click();});
+}
+
+function updateLog(force){
+  const s=store.sessions.get(ui.active);if(!s)return;
+  document.querySelectorAll('#fbar .fchip[data-f]').forEach(c=>c.classList.toggle('on',ui.types.has(c.getAttribute('data-f'))));
+  const pb=$('#btnPause');if(pb){pb.classList.toggle('on',ui.paused);pb.textContent=ui.paused?'Resume':'Pause';}
+  if(ui.paused&&!force)return;
+  const el=document.getElementById('log');if(!el)return;
+  const top=el.scrollTop;
+  cache.delete('log');
+  setHtml('log',logList(s));
+  el.scrollTop=top;
+}
+
+function updateSession(s){
+  setHtml('sHead',secHead(s));
+  setHtml('sAttn',secAttention(s));
+  setHtml('sPipe',secPipe(s));
+  setHtml('sCrew',secCrew(s));
+  setHtml('sUsage',secUsage(s));
+  setHtml('sBoard',secBoard(s));
+  setHtml('sSkills',secSkills(s));
+  setHtml('sGates',secGates(s));
+  setHtml('sRoad',secRoadmap(s));
+  const arch=secArch(s),wrap=document.getElementById('sArchWrap');
+  if(wrap)wrap.style.display=arch?'':'none';
+  setHtml('sArch',arch);
+  updateLog();
+}
+
+function ovTile(v,l,sub,tone){return '<div class="card s3 stat"><span class="v '+(tone||'')+'">'+v+'</span><span class="l">'+l+'</span><span class="s">'+(sub||'&nbsp;')+'</span></div>';}
+
+function secOverviewStats(){
+  const o=Model.overview(store,now());
+  const fpy=o.verified?Math.round(100*o.firstPass/o.verified)+'%':'—';
+  return ovTile(o.active+'<span class="faint" style="font-size:16px"> / '+o.sessions+'</span>','sessions active',o.ended+' ended')+
+    ovTile(o.agentsWorking,'agents working','across all sessions')+
+    ovTile(o.hasUsage?Model.fmtTok(o.tokens.total):'—','tokens',o.hasUsage?'in '+Model.fmtTok(o.tokens.in)+' · out '+Model.fmtTok(o.tokens.out)+(o.cost?' · $'+o.cost.toFixed(2):''):'no tool reported usage')+
+    ovTile(o.tasksDone,'tasks done',o.commits+' commits · '+o.plansDone+' plans')+
+    ovTile(o.attention,'need you','sessions waiting or blocked',o.attention?'tone-bad':'')+
+    ovTile(o.gatesBlocked,'gates blocked',o.gatesPassed+' passed',o.gatesBlocked?'tone-warn':'')+
+    ovTile(fpy,'first-pass yield',o.rework+' rework')+
+    ovTile(o.models.size||'—','models in use',[...o.models.keys()].filter(k=>k!=='unknown').slice(0,2).join(', ')||'n/a');
+}
+
+function sessionCard(s){
+  const st=Model.sessionState(s,now()),p=Model.pipeline(s),t=Model.sessionTokens(s),pm=Model.primaryModel(s);
+  const working=[...s.agents.values()].filter(a=>Model.effectiveAgentState(a,now())==='working');
+  const open=Model.openAttention(s);
+  return '<div class="card sc s4" data-open="'+esc(s.key)+'"><div class="hd"><div style="min-width:0"><div class="ttl">'+esc(s.project)+'</div><div class="faint" style="font-size:12px">'+esc(s.platform||'agent')+' · '+esc(Model.shortId(s.id))+(s.host?' · '+esc(s.host):'')+'</div></div>'+
+    '<span class="chip '+(st==='attention'?'bad':st==='active'?'ok':'')+'"><span class="dot '+(st==='active'?'live':st==='attention'?'bad':st==='idle'?'idle':'off')+'"></span>'+esc(st)+'</span></div>'+
+    '<div class="mini">'+p.map(x=>'<i class="'+x.state+'" style="--c:'+STAGE_COLOR[x.name]+'" title="'+x.name+'"></i>').join('')+'</div>'+
+    '<div class="row">'+(s.stage?'<b style="color:'+STAGE_COLOR[s.stage]+'">'+esc(s.stage)+'</b>':'<span class="faint">no phase yet</span>')+(s.command?' · <span class="mono">'+esc(s.command)+'</span>':'')+'</div>'+
+    '<div class="row">'+(working.length?working.slice(0,3).map(a=>'<span class="chip" style="color:'+color(a.group)+'">'+ic('play',10)+esc(Model.clean(a.name))+'</span>').join(''):'<span class="faint">no agent running</span>')+'</div>'+
+    '<div class="row">'+(pm?'<span class="chip model">'+esc(pm)+'</span>':'')+(s.hasUsage?'<span>'+Model.fmtTok(t.total)+' tok</span>':'')+'<span>'+s.counters.tasksDone+' tasks</span><span>'+s.skills.size+' skills</span>'+(open.length?'<span class="tone-bad">'+open.length+' need you</span>':'')+'<span class="grow"></span><span class="faint">'+ago(s.lastTs)+'</span></div></div>';
+}
+
+function secOverviewAttention(){
+  const items=[];
+  for(const s of store.sessions.values()){
+    for(const a of Model.openAttention(s))items.push({s,a:{level:a.level,title:a.title,ts:a.ts}});
+    for(const a of s.agents.values())if(Model.effectiveAgentState(a,now())==='failed')items.push({s,a:{level:'failed',title:Model.clean(a.name)+' failed — '+a.title,ts:a.lastTs}});
+  }
+  if(!items.length)return '';
+  return '<div class="card attn s12"><h3>Needs attention <span class="r">'+items.length+' open</span></h3>'+items.slice(0,8).map(x=>'<div class="li" style="cursor:pointer" data-open="'+esc(x.s.key)+'"><span class="ic">'+ic(x.a.level==='waiting'?'user':'alert',15)+'</span><div class="x"><b>'+esc(x.s.project)+'</b> · '+esc(x.a.title)+'</div><span class="faint">'+ago(x.a.ts)+'</span></div>').join('')+'</div>';
+}
+
+function secOverviewModels(){
+  const o=Model.overview(store,now());
+  if(!o.models.size)return '<h3>Model usage</h3><div class="empty">No model has been reported yet.</div>';
+  const mx=Math.max(1,...[...o.models.values()].map(m=>m.in+m.out+m.cache_read+m.cache_write));
+  return '<h3>Model usage <span class="r">all sessions</span></h3>'+[...o.models.entries()].sort((a,b)=>(b[1].in+b[1].out)-(a[1].in+a[1].out)).map(([k,m])=>{
+    const tot=m.in+m.out+m.cache_read+m.cache_write;
+    return '<div style="margin-bottom:11px"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span class="mono">'+esc(k)+'</span><span class="muted">'+Model.fmtTok(tot)+' · '+m.calls+' calls</span></div><div class="tokbar" style="margin-top:4px"><i style="width:'+(100*m.in/mx).toFixed(1)+'%;background:var(--plan)"></i><i style="width:'+(100*m.out/mx).toFixed(1)+'%;background:var(--build)"></i><i style="width:'+(100*(m.cache_read+m.cache_write)/mx).toFixed(1)+'%;background:var(--verify)"></i></div></div>';
+  }).join('');
+}
+
+function secOverviewFeed(){
+  const all=[];
+  for(const s of store.sessions.values())for(const e of s.events.slice(-40))all.push({s,e});
+  all.sort((a,b)=>b.e.ts-a.e.ts);
+  return '<h3>Live feed <span class="r">latest across sessions</span></h3>'+(all.length?all.slice(0,14).map(({s,e})=>{
+    const [tone,icon]=TYPE_TONE[e.type]||['','chat'];
+    return '<div class="li" style="cursor:pointer" data-open="'+esc(s.key)+'"><span class="'+tone+'">'+ic(icon,14)+'</span><div class="x"><span class="faint">'+esc(s.project)+' · '+esc(e.agent?Model.clean(e.agent):e.type)+'</span> '+esc(evText(e))+'</div><span class="faint">'+clock(e.ts)+'</span></div>';
+  }).join(''):'<div class="empty">Waiting for events…</div>');
+}
+
+function buildOverview(){
+  view.innerHTML='<div class="grid"><div class="s12" id="oBanner"></div><div class="s12" id="oAttn"></div>'+
+    '<div class="grid s12" id="oStats" style="grid-template-columns:repeat(12,1fr)"></div>'+
+    '<div class="s12"><div class="h" style="margin-top:6px"><span>Sessions</span><span class="r" id="oShow"></span></div><div class="grid" id="oSessions"></div></div>'+
+    '<div class="card s6" id="oModels" style="align-self:start"></div><div class="card s6" id="oFeed"></div></div>';
+  cache.clear();
+}
+
+function updateOverview(){
+  setHtml('oBanner',ui.demo?'<div class="banner"><b>DEMO DATA</b> — this is synthetic activity generated in your browser, not a real run. Remove <span class="mono">?demo=1</span> to see live events.</div>':'');
+  setHtml('oAttn',secOverviewAttention());
+  setHtml('oStats',secOverviewStats());
+  const list=[...store.sessions.values()].filter(s=>ui.showEnded||!s.ended).sort((a,b)=>b.lastTs-a.lastTs);
+  setHtml('oSessions',list.length?list.map(sessionCard).join(''):'<div class="card s12 empty" style="padding:44px"><div style="font-size:16px;color:var(--text);margin-bottom:6px">Waiting for your first session</div>Start a Zerovity command in your editor or CLI (for example <span class="mono">/zerovity:new-project</span>). Each agent session appears here as its own tab.<br><span class="faint">'+(ui.conn==='live'?'Connected — listening.':'Not connected yet.')+'</span></div>');
+  setHtml('oShow','<label style="cursor:pointer"><input type="checkbox" id="chkEnded" '+(ui.showEnded?'checked':'')+'> show ended</label>');
+  setHtml('oModels',secOverviewModels());
+  setHtml('oFeed',secOverviewFeed());
+  const chk=document.getElementById('chkEnded');
+  if(chk)chk.onchange=()=>{ui.showEnded=chk.checked;prefSet('ended',chk.checked?'1':'0');cache.delete('oSessions');schedule();};
+}
+
+/* ── chrome: tabs, header, routing ────────────────────────────────────────── */
+const view=document.getElementById('view');
+let built='';
+function renderTabs(){
+  const list=[...store.sessions.values()].filter(s=>ui.showEnded||!s.ended||s.key===ui.active).sort((a,b)=>a.firstTs-b.firstTs);
+  const attn=list.filter(s=>Model.sessionState(s,now())==='attention').length;
+  const html='<div class="tab '+(ui.active==='overview'?'on':'')+'" data-tab="overview" role="tab"><span class="t1">Factory floor</span>'+(attn?'<span class="badge">'+attn+'</span>':'')+'</div>'+
+    list.map((s,i)=>{
+      const st=Model.sessionState(s,now()),t=Model.sessionTokens(s),pm=Model.primaryModel(s);
+      return '<div class="tab '+(ui.active===s.key?'on':'')+(s.ended?' ended':'')+'" data-tab="'+esc(s.key)+'" role="tab" title="'+esc(Model.label(s))+'">'+
+        '<span class="dot '+(st==='active'?'live':st==='attention'?'bad':st==='idle'?'idle':'off')+'"></span>'+
+        '<span><div class="t1">'+esc(s.project)+' <span class="faint" style="font-weight:500">'+(s.platform?esc(s.platform)+' · ':'')+esc(Model.shortId(s.id))+'</span></div>'+
+        '<div class="t2">'+(pm?esc(pm)+' · ':'')+(s.hasUsage?Model.fmtTok(t.total)+' tok · ':'')+esc(s.stage||'new')+'</div></span>'+(i<9?'<span class="faint mono" style="font-size:10px">'+(i+1)+'</span>':'')+'</div>';
+    }).join('');
+  setHtml('tabs',html);
+  document.title=(attn?'('+attn+') ':'')+'Zerovity · Software Factory';
+}
+
+function renderChrome(){
+  const live=ui.conn==='live';
+  setHtml('conn','<span class="dot '+(live?'live':ui.conn==='connecting'?'idle':'bad')+'"></span><span>'+(live?'live':ui.conn==='connecting'?'connecting…':'disconnected — retrying')+'</span>');
+  setHtml('srcpill',ui.demo?'DEMO':(ui.mode==='hub'?'shared hub':'local')+(ui.auth?' · secured':''));
+}
+
+function render(){
+  renderChrome();
+  if(ui.active!=='overview'&&!store.sessions.has(ui.active))ui.active='overview';
+  renderTabs();
+  const want=ui.active==='overview'?'overview':'s:'+ui.active;
+  if(built!==want){built=want;if(ui.active==='overview')buildOverview();else buildSession(store.sessions.get(ui.active));}
+  if(ui.active==='overview')updateOverview();else updateSession(store.sessions.get(ui.active));
+}
+
+let raf=0,lastRender=0;
+function schedule(){
+  if(raf)return;
+  const wait=Math.max(0,200-(now()-lastRender));
+  raf=setTimeout(()=>{raf=0;lastRender=now();try{render();}catch(e){console.error(e);}},wait);
+}
+
+function select(key){
+  ui.active=key;
+  try{history.replaceState(null,'',key==='overview'?location.pathname+location.search:location.pathname+location.search+'#s='+encodeURIComponent(key));}catch(_){}
+  schedule();
+}
+
+document.getElementById('tabs').addEventListener('click',e=>{let n=e.target;while(n&&!(n.getAttribute&&n.getAttribute('data-tab')))n=n.parentNode;if(n)select(n.getAttribute('data-tab'));});
+view.addEventListener('click',e=>{let n=e.target;while(n&&!(n.getAttribute&&n.getAttribute('data-open')))n=n.parentNode;if(n)select(n.getAttribute('data-open'));});
+/* highlight a component's neighbours in the application map (attached once, not per tab build) */
+view.addEventListener('mouseover',e=>{
+  const id=e.target.getAttribute&&e.target.getAttribute('data-comp');
+  const nodes=document.querySelectorAll('.nd');
+  nodes.forEach(n=>n.classList.remove('hl'));
+  if(!id)return;
+  const s=store.sessions.get(ui.active);if(!s)return;
+  for(const ed of s.edges.values())if(ed.from===id||ed.to===id)nodes.forEach(n=>{const c=n.getAttribute('data-comp');if(c===ed.from||c===ed.to)n.classList.add('hl');});
+});
+document.getElementById('btnTheme').addEventListener('click',toggleTheme);
+function toggleTheme(){ui.theme=ui.theme==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',ui.theme);prefSet('theme',ui.theme);}
+document.addEventListener('keydown',e=>{
+  if(/^(INPUT|TEXTAREA)$/.test((e.target&&e.target.tagName)||''))return;
+  if(e.key==='o')select('overview');
+  else if(e.key==='t')toggleTheme();
+  else if(e.key==='p'&&ui.active!=='overview'){ui.paused=!ui.paused;updateLog(true);}
+  else if(e.key==='/'&&ui.active!=='overview'){const q=$('#q');if(q){e.preventDefault();q.focus();}}
+  else if(/^[1-9]$/.test(e.key)){const list=[...store.sessions.values()].filter(s=>ui.showEnded||!s.ended).sort((a,b)=>a.firstTs-b.firstTs);const s=list[+e.key-1];if(s)select(s.key);}
+});
+
+function toast(msg){const m=document.getElementById('modal');m.innerHTML='<div style="position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line2);padding:9px 16px;border-radius:10px;z-index:60;box-shadow:var(--shadow)">'+esc(msg)+'</div>';setTimeout(()=>{m.innerHTML='';},1800);}
+
+/* ── data source ──────────────────────────────────────────────────────────── */
+function hashParams(){try{return new URLSearchParams((location.hash||'').replace(/^#/,''));}catch(_){return new URLSearchParams('');}}
+function getToken(){let t=hashParams().get('token')||'';try{if(t)sessionStorage.setItem('zv.token',t);else t=sessionStorage.getItem('zv.token')||'';}catch(_){}return t;}
+function handle(data){let e;try{e=JSON.parse(data);}catch(_){return;}Model.ingest(store,e);schedule();}
+
+function askToken(){
+  const m=document.getElementById('modal');
+  m.innerHTML='<div class="overlay"><div class="box"><h2 style="margin:0 0 6px">Access token required</h2><div class="muted">This dashboard is secured. Paste the token printed when the hub started.</div><input id="tokIn" type="password" placeholder="token" autocomplete="off"><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="tokGo">Connect</button></div></div></div>';
+  document.getElementById('tokGo').onclick=()=>{const v=document.getElementById('tokIn').value.trim();if(!v)return;try{sessionStorage.setItem('zv.token',v);}catch(_){}m.innerHTML='';connect();};
+}
+
+let es=null,errors=0;
+function connect(){
+  if(es){try{es.close();}catch(_){}}
+  const tok=getToken();
+  es=new EventSource('/events'+(tok?'?token='+encodeURIComponent(tok):''));
+  es.onopen=()=>{errors=0;ui.conn='live';schedule();};
+  es.onmessage=m=>handle(m.data);
+  es.onerror=()=>{
+    ui.conn='lost';errors++;schedule();
+    if(errors===2&&ui.auth&&!getToken()){try{es.close();}catch(_){}askToken();}
+    if(errors===3&&ui.auth&&getToken()){try{es.close();}catch(_){}try{sessionStorage.removeItem('zv.token');}catch(_){}askToken();}
+  };
+}
+
+/* ── demo (only with ?demo=1; clearly labelled) ───────────────────────────── */
+function runDemo(){
+  ui.demo=true;ui.conn='live';
+  const mk=(session,platform,project,model,backMs)=>{
+    let t=Date.now()-backMs,n=0;     // recent, so the demo shows sessions that are live right now
+    const ev=o=>{t+=o.dt||4000;handle(JSON.stringify(Object.assign({id:session+'-'+(++n),ts:new Date(t).toISOString(),session,platform,project,host:'dev-box'},o)));};
+    return {ev,model};
+  };
+  const A=mk('a1b2c3d4','claude','payments-api','claude-sonnet',118000),B=mk('9f8e7d6c','cursor','web-portal','gpt-class',34000);
+  A.ev({type:'session',status:'running',title:'session started',model:A.model});
+  A.ev({type:'layout',appName:'payments-api',layers:[{name:'API',nodes:[['gw','Gateway'],['auth','Auth']]},{name:'Domain',nodes:[['pay','Payments'],['led','Ledger']]},{name:'Data',nodes:[['db','Postgres']]}],edges:[['gw','auth'],['gw','pay'],['pay','led'],['led','db']]});
+  A.ev({type:'phase',phase:'PLAN',agent:'zerovity-planner',title:'decomposing objective'});
+  A.ev({type:'agent',agent:'zerovity-planner',status:'running',title:'plan phase 2: ledger',model:A.model});
+  A.ev({type:'skill',skill:'spec-driven-dev',agent:'zerovity-planner'});
+  A.ev({type:'agent',agent:'zerovity-planner',status:'done',title:'plan phase 2: ledger',tokens:{in:18000,out:2400}});
+  A.ev({type:'usage',cumulative:true,model:A.model,tokens:{in:42000,out:6100,cache_read:310000,cache_write:22000},calls:9});
+  A.ev({type:'phase',phase:'BUILD',agent:'zerovity-executor'});
+  A.ev({type:'task',task:'T-1',status:'done',title:'ledger schema + migration',agent:'zerovity-executor'});
+  A.ev({type:'task',task:'T-2',status:'running',title:'idempotent posting endpoint',agent:'zerovity-executor'});
+  A.ev({type:'task',task:'T-3',status:'queued',title:'reconciliation job'});
+  A.ev({type:'component',component:'led',state:'built'});A.ev({type:'component',component:'db',state:'verified'});
+  A.ev({type:'skill',skill:'tdd-workflow',agent:'zerovity-executor'});A.ev({type:'skill',skill:'postgres-patterns',agent:'zerovity-executor'});
+  A.ev({type:'gate',gate:'invariants',status:'passed',title:'invariants passed · src/ledger.ts'});
+  A.ev({type:'gate',gate:'secret-scan',status:'blocked',title:'secret blocked · .env.local',detail:'API key or secret'});
+  A.ev({type:'roadmap',status:'running',phaseNumber:2,phaseName:'Ledger',plans:3});A.ev({type:'plan',phaseNumber:2,plan:1,status:'done',tasks:4,files:9,title:'plan 2-1 complete'});
+  A.ev({type:'commit',title:'feat(2-1): ledger schema and posting endpoint',files:6,agent:'zerovity-executor'});
+  A.ev({type:'agent',agent:'zerovity-executor',status:'running',title:'wire posting endpoint to ledger',model:A.model});
+  A.ev({type:'attention',level:'waiting',title:'Approve database migration for production?'});
+  B.ev({type:'session',status:'running',title:'session started',model:B.model});
+  B.ev({type:'phase',phase:'PLAN',agent:'zerovity-planner',title:'roadmap for portal'});
+  B.ev({type:'agent',agent:'zerovity-phase-researcher',status:'running',title:'researching auth options'});
+  B.ev({type:'skill',skill:'frontend-patterns',agent:'zerovity-phase-researcher'});
+}
+
+/* ── boot ─────────────────────────────────────────────────────────────────── */
+(function boot(){
+  ui.theme=prefGet('theme',(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark');
+  const q=new URLSearchParams(location.search);
+  if(q.get('theme')==='dark'||q.get('theme')==='light')ui.theme=q.get('theme');   // ?theme=dark|light overrides the saved choice
+  document.documentElement.setAttribute('data-theme',ui.theme);
+  ui.showEnded=prefGet('ended','1')==='1';
+  const hp=hashParams();
+  if(hp.get('s'))ui.active=hp.get('s');
+  if(hp.get('token')){getToken();try{history.replaceState(null,'',location.pathname+location.search+(hp.get('s')?'#s='+encodeURIComponent(hp.get('s')):''));}catch(_){}}
+  if(q.has('demo')){runDemo();setInterval(()=>schedule(),1000);schedule();return;}
+  const feed=q.get('feed');
+  fetch('/health').then(r=>r.json()).then(h=>{ui.mode=h.mode||'';ui.auth=!!h.auth;if(ui.auth&&!getToken())askToken();else connect();schedule();}).catch(()=>{connect();});
+  if(feed){ui.conn='live';let off=0;setInterval(async()=>{try{const r=await fetch(feed+(feed.includes('?')?'&':'?')+'_='+off,{headers:{Range:'bytes='+off+'-'},cache:'no-store'});if(!r.ok&&r.status!==206)return;const txt=await r.text();if(!txt)return;off+=new Blob([txt]).size;txt.split('\n').filter(Boolean).forEach(handle);}catch(_){}},900);}
+  setInterval(()=>schedule(),1000);
+  schedule();
+})();
+</script>
+</body>
+</html>

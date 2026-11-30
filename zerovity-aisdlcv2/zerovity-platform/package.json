@@ -1,0 +1,29 @@
+{
+  "name": "zerovity-platform",
+  "version": "2.0.0",
+  "description": "Zerovity Agentic Engineering Platform — Enterprise-grade, multi-IDE SDLC orchestration with invariant catalogs, codebase knowledge graph, and context-aware fine-tuning",
+  "bin": {
+    "zerovity": "bin/install.js",
+    "zerovity-console": "bin/console.js",
+    "zerovity-learn": "scripts/learn-codebase.js",
+    "zerovity-graph": "scripts/build-knowledge-graph.js"
+  },
+  "files": ["bin", "src", "templates", "profiles", "get-things-done", "tests", "scripts"],
+  "engines": { "node": ">=18.0.0" },
+  "license": "MIT",
+  "keywords": [
+    "zerovity", "claude-code", "cursor", "copilot", "codex", "opencode",
+    "enterprise", "sdlc", "agentic", "spec-driven-development", "knowledge-graph"
+  ],
+  "scripts": {
+    "test": "node tests/run-all.js",
+    "learn": "node scripts/learn-codebase.js --all",
+    "learn:code": "node scripts/learn-codebase.js --code",
+    "learn:arch": "node scripts/learn-codebase.js --arch",
+    "learn:preview": "node scripts/learn-codebase.js --all --preview",
+    "graph": "node scripts/build-knowledge-graph.js",
+    "graph:rich": "node scripts/build-knowledge-graph.js --rich",
+    "invariant-check": "node -e \"const e=require('./.zerovity/hooks/lib/invariants.cjs');const r=e.evaluate(process.cwd());console.log(JSON.stringify(r.summary));console.log(e.renderFailures(r.results)||'invariants OK');process.exit(r.summary.errors?1:0)\"",
+    "rebrand:check": "node scripts/rebrand-zerovity.js --check"
+  }
+}

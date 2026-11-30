@@ -1,0 +1,286 @@
+name: Zerovity Holistic PR Review (Copilot CLI)
+
+# Runs the Zerovity holistic-reviewer agent against every PR.
+#
+# Everything runs through GitHub Copilot CLI (@github/copilot).
+# No external LLM API keys — auth is GITHUB_TOKEN with Copilot access on the repo.
+#
+# Inputs the reviewer fuses:
+#   1. .zerovity/stack.json                  — pinned tech-stack constraints
+#   2. docs/**/*.md, docs/**/*.mdx           — enterprise standards / ADRs / policies
+#   3. git diff origin/<base>...HEAD         — the actual changes
+#
+# Output:
+#   - Inline review comments posted on the PR at exact file:line
+#   - One PR review submitted with verdict (approve / comment / request_changes)
+#   - A summary comment linking to the review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number to review
+        required: true
+
+permissions:
+  pull-requests: write
+  contents: read
+  issues: write
+
+concurrency:
+  group: zerovity-holistic-review-${{ github.event.pull_request.number || github.event.inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  holistic-review:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    name: Holistic Review (stack + docs + diff)
+
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr_number }}
+      PR_BASE:   ${{ github.event.pull_request.base.ref || 'main' }}
+      PR_HEAD:   ${{ github.event.pull_request.head.ref || github.ref_name }}
+      PR_AUTHOR: ${{ github.event.pull_request.user.login || github.actor }}
+      REPO:      ${{ github.repository }}
+      # GITHUB_TOKEN is auto-provided; must have Copilot access on the repo/org
+      # for @github/copilot CLI to authenticate.
+      GH_TOKEN:  ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Checkout PR head with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+      - name: Setup Node.js (for @github/copilot CLI)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install GitHub Copilot CLI
+        run: |
+          set -euo pipefail
+          npm install -g @github/copilot
+          copilot --version || true
+
+      - name: Prepare review inputs
+        id: prep
+        run: |
+          set -euo pipefail
+          mkdir -p .zerovity-review
+
+          # 1. Diff — full unified diff of PR
+          git fetch origin "$PR_BASE" --depth=1 || true
+          git diff "origin/${PR_BASE}...HEAD" > .zerovity-review/pr.diff || true
+          DIFF_BYTES=$(wc -c < .zerovity-review/pr.diff | tr -d ' ')
+          echo "diff_bytes=$DIFF_BYTES" >> "$GITHUB_OUTPUT"
+
+          # 2. Changed files
+          git diff --name-only "origin/${PR_BASE}...HEAD" > .zerovity-review/changed-files.txt || true
+          CHANGED_COUNT=$(wc -l < .zerovity-review/changed-files.txt | tr -d ' ')
+          echo "changed_count=$CHANGED_COUNT" >> "$GITHUB_OUTPUT"
+
+          # 3. stack.json — copy for easy read from the prompt
+          if [ -f .zerovity/stack.json ]; then
+            cp .zerovity/stack.json .zerovity-review/stack.json
+            echo "stack_present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo '{}' > .zerovity-review/stack.json
+            echo "stack_present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          # 4. Enterprise docs — bounded snapshot from docs/
+          if [ -d docs ]; then
+            find docs -type f \( -name '*.md' -o -name '*.mdx' \) -print0 \
+              | xargs -0 -I{} sh -c 'echo "===== FILE: {} ====="; cat "{}"; echo' \
+              > .zerovity-review/enterprise-docs.txt || true
+            # Cap at ~200 KB to keep the prompt bounded
+            head -c 204800 .zerovity-review/enterprise-docs.txt > .zerovity-review/enterprise-docs.capped.txt
+            mv .zerovity-review/enterprise-docs.capped.txt .zerovity-review/enterprise-docs.txt
+            echo "docs_present=true" >> "$GITHUB_OUTPUT"
+          else
+            : > .zerovity-review/enterprise-docs.txt
+            echo "docs_present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          # 5. Agent card — the holistic-reviewer.md the runner will load
+          AGENT_FILE=""
+          for candidate in \
+            .github/copilot/agents/holistic-reviewer.md \
+            .zerovity/plugins/holistic-review/agent.md; do
+            if [ -f "$candidate" ]; then AGENT_FILE="$candidate"; break; fi
+          done
+          if [ -z "$AGENT_FILE" ]; then
+            echo "::error::holistic-reviewer.md not found. Run: /zerovity:plugin install holistic-review"
+            exit 1
+          fi
+          echo "agent_file=$AGENT_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Build reviewer prompt
+        id: prompt
+        run: |
+          set -euo pipefail
+          cat > .zerovity-review/prompt.md <<PROMPT
+          You are the Zerovity **holistic-reviewer** agent. Follow the agent card at:
+          ${{ steps.prep.outputs.agent_file }}
+
+          Perform ONE holistic review of pull request #${PR_NUMBER} in ${REPO}.
+
+          Read these files with your shell/read tools (do NOT paste them back to me):
+            - Tech stack (pinned versions):    .zerovity-review/stack.json
+            - Enterprise standards from docs/: .zerovity-review/enterprise-docs.txt
+            - Changed files list:              .zerovity-review/changed-files.txt
+            - Unified diff:                    .zerovity-review/pr.diff
+            - Full agent rubric:               ${{ steps.prep.outputs.agent_file }}
+
+          Fuse three lenses when reviewing every hunk:
+            1. Stack fit  — respect the versions pinned in stack.json. Do not suggest
+               APIs that are only in newer versions.
+            2. Industry best practice — OWASP top 10, language idioms, concurrency,
+               tests, error handling.
+            3. Enterprise standards — every rule stated in docs/**/*.md is
+               enforceable. Cite the doc + section when you flag a violation.
+
+          Then take TWO actions using gh:
+
+          Action A — Post one inline review comment per finding, using gh api:
+
+            gh api \\
+              --method POST \\
+              -H "Accept: application/vnd.github+json" \\
+              /repos/${REPO}/pulls/${PR_NUMBER}/reviews \\
+              -f event=<APPROVE|COMMENT|REQUEST_CHANGES> \\
+              -f body="<summary>" \\
+              -f "comments[][path]=<file>" \\
+              -F "comments[][line]=<line>" \\
+              -f "comments[][side]=RIGHT" \\
+              -f "comments[][body]=<comment body, markdown>"
+
+            (Repeat the comments[][...] triplet for every finding. If a finding has
+            a suggestion block, include it as \\\`\\\`\\\`suggestion ... \\\`\\\`\\\` inside the body.)
+
+            Rules:
+              - Only comment on files that appear in changed-files.txt.
+              - Use line numbers from the RIGHT side of the diff (new file) unless
+                the finding is deletion-only, then use LEFT.
+              - If any finding is severity=blocker → event=REQUEST_CHANGES.
+              - Otherwise if there is at least one major/minor → event=COMMENT.
+              - If findings is empty → event=APPROVE.
+
+          Action B — Save the full structured verdict to
+          .zerovity-review/verdict.json using the exact schema from the agent card
+          (verdict, summary, stack_context, enterprise_refs, findings, notes).
+          A later workflow step reads this file to post a summary comment and to
+          fail the job if verdict=request_changes.
+
+          Constraints:
+            - Never invent file paths. If a finding does not have a specific line,
+              omit it from Action A but keep it in verdict.json under notes.
+            - Never post more than 40 inline comments on a single PR — if you have
+              more, keep only the highest-severity 40 and mention the rest in the
+              review summary.
+            - Do NOT push commits, open other PRs, or modify the working tree.
+          PROMPT
+
+          echo "prompt_path=.zerovity-review/prompt.md" >> "$GITHUB_OUTPUT"
+
+      - name: Run Copilot CLI holistic review
+        id: copilot
+        env:
+          COPILOT_AGENT: zerovity-holistic-reviewer
+        run: |
+          set -euo pipefail
+          # Headless Copilot CLI run. --allow-tool whitelists the exact shell
+          # verbs we need (gh for PR API, git for context, cat/head/grep for
+          # reading the prepped inputs). No editing tools — read-only review.
+          copilot \
+            --prompt-file .zerovity-review/prompt.md \
+            --allow-tool 'shell(gh:*)' \
+            --allow-tool 'shell(git:*)' \
+            --allow-tool 'shell(cat:*)' \
+            --allow-tool 'shell(head:*)' \
+            --allow-tool 'shell(grep:*)' \
+            --allow-tool 'shell(sed:*)' \
+            --allow-tool 'shell(awk:*)' \
+            --allow-tool 'shell(wc:*)' \
+            --allow-tool 'shell(jq:*)' \
+            --deny-tool 'edit' \
+            --deny-tool 'write_file' \
+            --log-level info \
+            2>&1 | tee .zerovity-review/copilot.log
+
+      - name: Post fallback summary if verdict.json missing
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          DIFF_BYTES:      ${{ steps.prep.outputs.diff_bytes }}
+          CHANGED_COUNT:   ${{ steps.prep.outputs.changed_count }}
+          STACK_PRESENT:   ${{ steps.prep.outputs.stack_present }}
+          DOCS_PRESENT:    ${{ steps.prep.outputs.docs_present }}
+          COPILOT_OUTCOME: ${{ steps.copilot.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = '.zerovity-review/verdict.json';
+            let verdict = null;
+            try { verdict = JSON.parse(fs.readFileSync(path, 'utf8')); } catch {}
+
+            const pr = ${{ env.PR_NUMBER }};
+            let body = '## Zerovity Holistic Review\n\n';
+            body += `_Powered by GitHub Copilot CLI • stack + docs + diff_\n\n`;
+            body += `| Input | Status |\n|---|---|\n`;
+            body += `| \`.zerovity/stack.json\` | ${process.env.STACK_PRESENT === 'true' ? 'present' : 'missing'} |\n`;
+            body += `| \`docs/\` enterprise standards | ${process.env.DOCS_PRESENT === 'true' ? 'present' : 'missing'} |\n`;
+            body += `| Files changed | ${process.env.CHANGED_COUNT} |\n`;
+            body += `| Diff size | ${process.env.DIFF_BYTES} bytes |\n`;
+            body += `| Copilot CLI step | ${process.env.COPILOT_OUTCOME} |\n\n`;
+
+            if (verdict) {
+              body += `**Verdict:** \`${verdict.verdict}\`\n\n`;
+              body += `${verdict.summary || ''}\n\n`;
+              if (verdict.enterprise_refs?.length) {
+                body += `**Enterprise docs consulted:**\n`;
+                for (const r of verdict.enterprise_refs) body += `- \`${r}\`\n`;
+                body += '\n';
+              }
+              const counts = (verdict.findings || []).reduce((a, f) => {
+                a[f.severity] = (a[f.severity] || 0) + 1; return a;
+              }, {});
+              body += `**Findings:** ${(verdict.findings || []).length} total`;
+              if (Object.keys(counts).length) {
+                body += ` (${Object.entries(counts).map(([k,v]) => `${v} ${k}`).join(', ')})`;
+              }
+              body += `\n\nInline comments were posted directly on the diff by the Copilot CLI reviewer.\n`;
+            } else {
+              body += `_The Copilot CLI reviewer did not produce a structured verdict._\n`;
+              body += `Check the workflow logs for the raw agent output._\n`;
+            }
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo:  context.repo.repo,
+              issue_number: pr,
+              body,
+            });
+
+            // Fail the job if the reviewer requested changes
+            if (verdict && verdict.verdict === 'request_changes') {
+              core.setFailed('Holistic reviewer requested changes on this PR.');
+            }
+
+      - name: Upload review artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerovity-holistic-review
+          path: |
+            .zerovity-review/verdict.json
+            .zerovity-review/copilot.log
+            .zerovity-review/changed-files.txt
+          if-no-files-found: warn
+          retention-days: 14

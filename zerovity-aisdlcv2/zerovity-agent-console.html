@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zerovity — Agent Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#070C16; --panel:#0C1424; --rule:#1A2740; --rule-hot:#2B4066;
+  --paper:#EDF2FA; --dim:#7189AE; --faint:#455873;
+  --plan:#B57BFF; --exec:#5AA9FF; --verify:#3FE0B0;
+  --warn:#FF8A3D; --alert:#FF4F6E;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--ink);color:var(--paper);font-family:"IBM Plex Mono",ui-monospace,monospace;
+  font-size:16px;overflow:hidden;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:400;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px)}
+.lbl{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.16em;
+  font-weight:600;color:var(--dim);font-size:14px;line-height:1}
+
+*{scrollbar-width:thin;scrollbar-color:var(--plan) #0A1120}
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-track{background:repeating-linear-gradient(180deg,rgba(90,169,255,.13) 0 1px,transparent 1px 9px),
+  linear-gradient(180deg,#0A1120,#070C16);border-left:1px solid var(--rule);border-right:1px solid var(--rule)}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(255,255,255,.3) 0 1px,transparent 1px 2px),
+  linear-gradient(180deg,var(--plan),#6B3FA8);border:1px solid rgba(210,180,255,.4);
+  box-shadow:0 0 10px rgba(181,123,255,.5),inset 0 0 6px rgba(255,255,255,.2);background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{box-shadow:0 0 16px rgba(181,123,255,.85)}
+
+.shell{height:100vh;display:grid;gap:1px;background:var(--rule);
+  grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-columns:400px minmax(0,1fr) 430px;
+  grid-template-areas:"head head head" "agents arch feed" "foot foot foot"}
+header{grid-area:head;background:var(--panel);padding:12px 22px;display:flex;align-items:center;gap:26px;flex-wrap:wrap}
+.agents{grid-area:agents;background:var(--panel);overflow:auto;padding:16px 16px 20px;min-height:0}
+.arch{grid-area:arch;background:var(--panel);display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.feed{grid-area:feed;background:var(--panel);display:flex;flex-direction:column;min-width:0;min-height:0}
+footer{grid-area:foot;background:var(--panel);padding:10px 22px;display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+
+/* header */
+.mark{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:30px;letter-spacing:.06em;line-height:1}
+.mark span{color:var(--plan)}
+.cyc{font-size:12.5px;color:var(--dim);letter-spacing:.05em;margin-top:5px}
+.phases{display:flex;flex:1;min-width:380px;gap:1px}
+.ph{flex:1;padding:8px 8px 9px;border-top:2px solid var(--rule);transition:.35s}
+.ph .n{font-family:"Barlow Condensed",sans-serif;font-size:14px;letter-spacing:.11em;
+  text-transform:uppercase;font-weight:600;color:var(--faint);transition:.35s}
+.ph .p{font-size:11.5px;color:var(--faint);margin-top:5px;font-variant-numeric:tabular-nums;transition:.35s}
+.ph.done{border-top-color:var(--verify)} .ph.done .n{color:var(--dim)} .ph.done .p{color:var(--verify)}
+.ph.on{border-top-color:var(--plan);background:#141026}
+.ph.on .n{color:var(--paper)} .ph.on .p{color:var(--plan)}
+.clock{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
+.src{border:1px solid var(--rule-hot);padding:7px 12px;font-size:12px;color:var(--dim);line-height:1.5}
+.src b{color:var(--verify);font-weight:600}
+.src .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--verify);
+  margin-right:6px;vertical-align:1px;animation:blink 1.6s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* agent cards */
+.ag{border:1px solid var(--rule);margin-bottom:14px;background:#0B1322}
+.ag .top{display:flex;align-items:center;gap:11px;padding:12px 14px 10px;border-bottom:1px solid var(--rule)}
+.ag .sd{width:10px;height:10px;border-radius:50%;background:#1C2A44;flex-shrink:0;transition:.3s}
+.ag .nm{font-family:"Barlow Condensed",sans-serif;font-size:18px;letter-spacing:.1em;
+  text-transform:uppercase;font-weight:600;flex:1}
+.ag .st{font-family:"Barlow Condensed",sans-serif;font-size:12.5px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--faint);transition:.3s}
+.ag .body{padding:11px 14px 13px}
+.ag .cur{font-size:12.5px;color:var(--dim);line-height:1.5;min-height:38px}
+.ag .cur b{color:var(--paper);font-weight:500}
+.ag .mt{display:flex;gap:20px;margin-top:11px;padding-top:10px;border-top:1px dotted #17243D}
+.ag .mt div{flex:1}
+.ag .mt .k{font-family:"Barlow Condensed",sans-serif;font-size:11px;letter-spacing:.15em;
+  text-transform:uppercase;color:var(--faint);font-weight:600}
+.ag .mt .v{font-size:22px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+.ag.plan{border-left:3px solid var(--plan)} .ag.plan .nm{color:var(--plan)}
+.ag.exec{border-left:3px solid var(--exec)} .ag.exec .nm{color:var(--exec)}
+.ag.verify{border-left:3px solid var(--verify)} .ag.verify .nm{color:var(--verify)}
+.ag.live .sd{box-shadow:0 0 12px currentColor;animation:blink 1.1s infinite}
+.ag.plan.live .sd{background:var(--plan);color:var(--plan)}
+.ag.exec.live .sd{background:var(--exec);color:var(--exec)}
+.ag.verify.live .sd{background:var(--verify);color:var(--verify)}
+.ag.live .st{color:var(--paper)}
+.ag.stale{opacity:.55;filter:grayscale(.4)}
+.ag.stale .sd{background:#2A3852;box-shadow:none;animation:none}
+.ag.stale .st{color:var(--warn)}
+
+.bar{height:7px;background:#141F36;border:1px solid var(--rule);position:relative;overflow:hidden;margin-top:12px}
+.bar i{position:absolute;inset:0 auto 0 0;width:0;transition:width .45s cubic-bezier(.2,.7,.3,1)}
+.kv{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-bottom:1px dotted #17243D}
+.kv span{font-size:13px;color:var(--dim)} .kv b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* architecture */
+.arch-h{padding:12px 20px 11px;border-bottom:1px solid var(--rule);display:flex;
+  justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;flex-shrink:0}
+.key{display:flex;gap:14px;font-size:12px;color:var(--dim);flex-wrap:wrap;align-items:center}
+.key i{width:10px;height:10px;display:inline-block;margin-right:5px;vertical-align:-1px;border:1px solid}
+.arch-box{flex:1;min-height:0;padding:14px 18px;overflow:auto;position:relative}
+#archSvg{width:100%;height:100%;min-height:440px;overflow:visible}
+.nd rect{transition:fill .45s,stroke .45s,opacity .45s}
+.nd text{transition:fill .45s,opacity .45s}
+.nd .glow{opacity:0;transition:opacity .5s}
+.nd.s-built .glow{opacity:.5}
+.nd.s-verified .glow{opacity:1}
+.edge{stroke-dasharray:var(--len,300);stroke-dashoffset:var(--len,300);transition:stroke-dashoffset .8s ease-out,stroke .4s,opacity .4s}
+.edge.on{stroke-dashoffset:0}
+.pulse{opacity:0}
+.nd.s-working rect{animation:workpulse 1.1s infinite}
+@keyframes workpulse{0%,100%{stroke-opacity:1}50%{stroke-opacity:.35}}
+
+/* end card */
+.endcard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:rgba(7,12,22,.93);opacity:0;pointer-events:none;transition:opacity .9s;z-index:20;gap:18px}
+.endcard.on{opacity:1}
+.ec-t{font-family:"Barlow Condensed",sans-serif;font-size:clamp(44px,7vw,104px);font-weight:700;
+  letter-spacing:.13em;text-transform:uppercase;color:var(--verify);line-height:1;
+  border-bottom:2px solid var(--verify);padding-bottom:14px}
+.ec-t .cur{display:inline-block;width:.5em;background:var(--verify);animation:blink .7s infinite}
+.ec-s{font-family:"Barlow Condensed",sans-serif;letter-spacing:.28em;text-transform:uppercase;
+  font-size:16px;color:var(--dim);opacity:0;transition:opacity .8s}
+.ec-s.on{opacity:1}
+.ec-row{display:flex;gap:1px;background:var(--rule);border:1px solid var(--rule);opacity:0;transition:opacity .8s;margin-top:8px}
+.ec-row.on{opacity:1}
+.ec-c{background:var(--panel);padding:12px 22px 14px;text-align:center;min-width:132px}
+.ec-c .k{font-family:"Barlow Condensed",sans-serif;font-size:12px;letter-spacing:.17em;
+  text-transform:uppercase;color:var(--faint);font-weight:600}
+.ec-c .v{font-size:28px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
+
+/* feed */
+.feed-h{padding:13px 20px 10px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;align-items:baseline;flex-shrink:0}
+#log{flex:1;overflow:auto;padding:8px 0;min-height:0}
+.ev{padding:5px 20px;font-size:14px;line-height:1.5;display:grid;grid-template-columns:50px 1fr;gap:11px;
+  color:#93A8C6;animation:slide .3s ease-out}
+@keyframes slide{from{opacity:0;transform:translateX(8px)}}
+.ev .t{color:var(--faint);font-variant-numeric:tabular-nums}
+.ev .a{color:var(--dim)}
+.ev.plan .a{color:var(--plan)} .ev.exec .a{color:var(--exec)}
+.ev.verify .a{color:var(--verify)} .ev.fail .a{color:var(--alert)} .ev.phase .a{color:var(--warn)}
+.ev .d{color:#7C93AD} .ev strong{color:var(--paper);font-weight:500}
+.tasks{border-top:1px solid var(--rule);padding:13px 20px 15px;flex-shrink:0;max-height:38%;overflow:auto}
+.tasks .lbl{display:flex;justify-content:space-between;margin-bottom:10px}
+.tk{display:grid;grid-template-columns:62px 1fr auto;gap:10px;font-size:13px;padding:5px 0;
+  border-bottom:1px dotted #16233D;color:#8FA3C2;align-items:baseline}
+.tk .id{color:var(--faint);font-variant-numeric:tabular-nums}
+.tk .s{font-family:"Barlow Condensed",sans-serif;font-size:12px;letter-spacing:.13em;text-transform:uppercase}
+.tk .s.q{color:var(--faint)} .tk .s.r{color:var(--exec)} .tk .s.d{color:var(--verify)} .tk .s.f{color:var(--alert)}
+
+/* footer */
+button{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.14em;
+  font-weight:600;font-size:14px;background:transparent;color:var(--dim);
+  border:1px solid var(--rule);padding:8px 16px;cursor:pointer;transition:.18s}
+button:hover{color:var(--paper);border-color:var(--rule-hot)}
+button.act{color:var(--ink);background:var(--paper);border-color:var(--paper)}
+button:focus-visible{outline:2px solid var(--exec);outline-offset:2px}
+.fsep{font-size:12px;color:var(--faint);letter-spacing:.16em;font-family:"Barlow Condensed",sans-serif;
+  text-transform:uppercase;margin-left:8px}
+.meters{display:flex;gap:26px;margin-left:auto;flex-wrap:wrap}
+.meter .lbl{font-size:11.5px;display:block;margin-bottom:4px}
+.meter b{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+
+@media (max-width:1620px){
+  body{overflow:auto}
+  .shell{height:auto;grid-template-columns:1fr;grid-template-areas:"head" "agents" "arch" "feed" "foot"}
+  .arch-box{height:520px}#log{height:300px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<header>
+  <div>
+    <div class="mark">ZERO<span>VITY</span></div>
+    <div class="cyc">RUN <span id="runId">zv-—</span> · <span id="appName">your application</span> · <span id="feedMode">simulated stream</span></div>
+  </div>
+  <div class="phases" id="phases"></div>
+  <div><div class="lbl" style="margin-bottom:6px">Elapsed</div><div class="clock" id="clock">00:00</div></div>
+  <div class="src"><span class="dot"></span>event source<br><b id="srcName">SIM</b></div>
+</header>
+
+<!-- ── agents ── -->
+<div class="agents">
+  <div class="lbl" style="margin-bottom:13px">Agent lanes</div>
+
+  <div class="ag plan" id="agPlan">
+    <div class="top"><span class="sd"></span><span class="nm">Planner</span><span class="st">idle</span></div>
+    <div class="body">
+      <div class="cur">Waiting for objective.</div>
+      <div class="mt">
+        <div><div class="k">Tasks planned</div><div class="v" style="color:var(--plan)" data-m="planned">0</div></div>
+        <div><div class="k">Components</div><div class="v" style="color:var(--plan)" data-m="comps">0</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ag exec" id="agExec">
+    <div class="top"><span class="sd"></span><span class="nm">Executor</span><span class="st">idle</span></div>
+    <div class="body">
+      <div class="cur">No task assigned.</div>
+      <div class="mt">
+        <div><div class="k">Completed</div><div class="v" style="color:var(--exec)" data-m="done">0</div></div>
+        <div><div class="k">In flight</div><div class="v" style="color:var(--exec)" data-m="inflight">0</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ag verify" id="agVerify">
+    <div class="top"><span class="sd"></span><span class="nm">Verifier</span><span class="st">idle</span></div>
+    <div class="body">
+      <div class="cur">Nothing to verify yet.</div>
+      <div class="mt">
+        <div><div class="k">Passed</div><div class="v" style="color:var(--verify)" data-m="passed">0</div></div>
+        <div><div class="k">Sent back</div><div class="v" style="color:var(--alert)" data-m="failed">0</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lbl" style="margin:20px 0 10px">Run health</div>
+  <div class="kv"><span>Task completion</span><b id="kPct" style="color:var(--exec)">0%</b></div>
+  <div class="bar"><i id="bPct" style="background:linear-gradient(90deg,#1E4E7A,var(--exec))"></i></div>
+  <div class="kv" style="margin-top:14px"><span>Architecture verified</span><b id="kArch" style="color:var(--verify)">0%</b></div>
+  <div class="bar"><i id="bArch" style="background:linear-gradient(90deg,#14554A,var(--verify))"></i></div>
+  <div class="kv" style="margin-top:16px"><span>First-pass yield</span><b id="kFpy" style="color:var(--verify)">—</b></div>
+  <div class="kv"><span>Rework loops</span><b id="kRework" style="color:var(--warn)">0</b></div>
+  <div class="kv" style="border:none"><span>Events received</span><b id="kEv" style="color:var(--dim)">0</b></div>
+</div>
+
+<!-- ── architecture ── -->
+<div class="arch">
+  <div class="arch-h">
+    <div><span class="lbl">Architecture</span>
+      <div style="font-size:12.5px;color:var(--dim);margin-top:6px" id="archSub">nothing built yet</div></div>
+    <div class="key">
+      <span><i style="border-color:#243352;background:#0E1728"></i>planned</span>
+      <span><i style="border-color:var(--exec);background:rgba(90,169,255,.18)"></i>scaffolded</span>
+      <span><i style="border-color:var(--exec);background:rgba(90,169,255,.4)"></i>built</span>
+      <span><i style="border-color:var(--verify);background:rgba(63,224,176,.32)"></i>verified</span>
+      <span><i style="border-color:var(--alert);background:rgba(255,79,110,.25)"></i>rework</span>
+    </div>
+  </div>
+  <div class="arch-box"><svg id="archSvg" viewBox="0 0 980 640"></svg></div>
+  <div class="endcard" id="endcard">
+    <div class="ec-t"><span id="ecType"></span><span class="cur"></span></div>
+    <div class="ec-s" id="ecSub">planned · executed · verified — one loop</div>
+    <div class="ec-row" id="ecRow">
+      <div class="ec-c"><div class="k">Components</div><div class="v" style="color:var(--verify)" id="ec1">0</div></div>
+      <div class="ec-c"><div class="k">Tasks</div><div class="v" style="color:var(--exec)" id="ec2">0</div></div>
+      <div class="ec-c"><div class="k">First-pass yield</div><div class="v" style="color:var(--verify)" id="ec3">0%</div></div>
+      <div class="ec-c"><div class="k">Escaped defects</div><div class="v" style="color:var(--verify)" id="ec4">0</div></div>
+      <div class="ec-c"><div class="k">Elapsed</div><div class="v" id="ec5">00:00</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── feed ── -->
+<div class="feed">
+  <div class="feed-h"><span class="lbl">Event stream</span><span class="lbl" id="evLbl" style="color:var(--faint)">all events</span></div>
+  <div id="log"></div>
+  <div class="tasks">
+    <div class="lbl"><span>Task board</span><span id="tkCount" style="color:var(--faint)">0</span></div>
+    <div id="tkList"></div>
+  </div>
+</div>
+
+<footer>
+  <button id="bPlay" class="act">Pause</button>
+  <button id="bRe">Restart</button>
+  <span class="fsep">speed</span>
+  <button class="sp" data-s="1">1×</button>
+  <button class="sp act" data-s="2">2×</button>
+  <button class="sp" data-s="4">4×</button>
+  <div class="meters">
+    <div class="meter"><span class="lbl">Throughput</span><b id="mThru">0.0</b><span class="lbl" style="display:inline">/min</span></div>
+    <div class="meter"><span class="lbl">Phase</span><b id="mPhase" style="color:var(--plan)">—</b></div>
+    <div class="meter"><span class="lbl">Status</span><b id="mStat" style="color:var(--exec)">running</b></div>
+  </div>
+</footer>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   EVENT API — how Claude Code drives this console
+   ───────────────────────────────────────────────────────────────────
+   Three ways in, all optional. Default is the built-in simulation.
+
+   1. Direct       window.zerovity.emit({...})
+   2. JSONL file   ?feed=./.zerovity/events.jsonl     (polled, tails by offset)
+   3. SSE          ?sse=http://localhost:8787/events
+
+   Event shape — one JSON object per line / per message:
+
+   {"t": 41.2,                       // seconds since run start (optional)
+    "agent": "planner"|"executor"|"verifier",
+    "type":  "phase"|"task"|"component"|"edge"|"log",
+    "phase": "PLAN"|"SCAFFOLD"|"BUILD"|"INTEGRATE"|"VERIFY"|"SHIP",
+    "task":  "T-014",                // for type=task
+    "status":"queued"|"running"|"done"|"failed",
+    "component":"svc-ocr",           // for type=component/edge — see IDs below
+    "state": "planned"|"scaffolded"|"built"|"verified"|"rework",
+    "from":"svc-ocr","to":"svc-case", // for type=edge
+    "title":"OCR classify pipeline",
+    "detail":"12 tests green"}
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Demo-only architecture used when the console runs with NO real feed attached
+   (mode==="SIM"). As soon as a real /zerovity:* command emits a `layout` event,
+   these get replaced with the target application's real components. */
+const DEMO_LAYERS=[
+ {name:"Experience",  nodes:[["ui-portal","Enrolment Portal"],["ui-desk","Agent Desktop"]]},
+ {name:"Channel",     nodes:[["ch-ivr","IVR / Connect"],["ch-fax","Fax & Mail Intake"],["ch-api","Partner API"]]},
+ {name:"Platform",    nodes:[["svc-ocr","OCR & Classify"],["svc-match","Customer Match"],["svc-case","Case Engine"],
+                             ["svc-flow","Workflow & Rules"],["svc-gate","Stage Gates"]]},
+ {name:"Orchestration",nodes:[["orc-core","Orchestrator"],["orc-comms","Comms Engine"],["orc-evt","Event Bus"]]},
+ {name:"Data",        nodes:[["d-case","Case Store"],["d-doc","Document Store"],["d-audit","Audit Log"]]},
+];
+const DEMO_EDGES=[["ui-portal","svc-case"],["ui-desk","svc-flow"],["ch-ivr","svc-ocr"],["ch-fax","svc-ocr"],
+ ["ch-api","svc-match"],["svc-ocr","svc-match"],["svc-match","svc-case"],["svc-case","svc-flow"],
+ ["svc-flow","svc-gate"],["svc-gate","orc-core"],["orc-core","orc-comms"],["orc-core","orc-evt"],
+ ["svc-case","d-case"],["svc-ocr","d-doc"],["orc-evt","d-audit"]];
+/* Empty-state layout — shown in real-feed mode until the first `layout` event
+   arrives. The dashboard tells the user we're waiting on their planner to
+   declare the app's components. */
+const EMPTY_LAYERS=[
+ {name:"Frontend",     nodes:[["ph-fe","(awaiting plan)"]]},
+ {name:"Backend",      nodes:[["ph-be","(awaiting plan)"]]},
+ {name:"Services",     nodes:[["ph-svc","(awaiting plan)"]]},
+ {name:"Data",         nodes:[["ph-data","(awaiting plan)"]]},
+ {name:"Integrations", nodes:[["ph-int","(awaiting plan)"]]},
+];
+const EMPTY_EDGES=[];
+let LAYERS=DEMO_LAYERS.map(x=>x); let EDGES=DEMO_EDGES.slice();
+const PHASES=["PLAN","SCAFFOLD","BUILD","INTEGRATE","VERIFY","SHIP"];
+const AGENT={planner:"zerovity-planner",executor:"zerovity-executor",verifier:"zerovity-verifier"};
+
+const $=s=>document.querySelector(s), log=$("#log"), svg=$("#archSvg");
+let COMP={},EDGE={},TASKS=[],t=0,speed=2,running=true,evn=0,phase="",rework=0,firstPass=0,attempts=0;
+let mode="SIM", simQ=[], simI=0;
+/* Track last activity per agent lane for stale-state dimming. */
+const LAST_ACTIVITY={Plan:0,Exec:0,Verify:0};
+const STALE_MS=30000;
+let wallStartMs=0;  /* set the first time we see a real event */
+
+/* ── build the architecture skeleton ── */
+function buildArchitecture(layers, edges){
+  COMP={}; EDGE={};
+  const W=980, layersN=Math.max(1,layers.length),
+        padTop=34, padBot=34, avail=640-padTop-padBot,
+        rowH=layersN<=1?avail:Math.min(140,Math.max(90,avail/layersN));
+  let h="";
+  layers.forEach((L,li)=>{
+    const y=padTop+li*rowH, n=L.nodes.length,
+          bw=n>=6?Math.max(110,(W-80)/n-14):150,
+          gap=(W-60-n*bw)/(n+1);
+    h+=`<text class="lay" x="10" y="${y+34}" font-size="11.5" fill="#3D4E6C"
+          font-family="Barlow Condensed" letter-spacing="2.4" text-transform="uppercase">${(L.name||"").toUpperCase()}</text>`;
+    L.nodes.forEach((nd,i)=>{
+      const x=132+gap+i*(bw+gap), id=nd[0], label=nd[1]||id;
+      COMP[id]={x:x+bw/2,y:y+27,state:"ghost",label:label};
+      h+=`<g class="nd" data-c="${id}">
+            <rect class="glow" x="${x-4}" y="${y-4}" width="${bw+8}" height="62" fill="none"
+                  stroke="var(--verify)" stroke-width="1" opacity="0"/>
+            <rect x="${x}" y="${y}" width="${bw}" height="54" fill="#0A1220" stroke="#1B2740"
+                  stroke-width="1.5" stroke-dasharray="0"/>
+            <text x="${x+bw/2}" y="${y+32}" text-anchor="middle" font-size="12.5" fill="#33445F">${label}</text>
+          </g>`;
+    });
+  });
+  svg.innerHTML=`<g id="edges"></g>`+h;
+  let eh="";
+  (edges||[]).forEach(([a,b],i)=>{
+    const A=COMP[a],B=COMP[b]; if(!A||!B) return;
+    const len=Math.hypot(B.x-A.x,B.y-A.y)+4;
+    EDGE[a+">"+b]=i;
+    eh+=`<line class="edge" data-e="${a}>${b}" x1="${A.x}" y1="${A.y+27}" x2="${B.x}" y2="${B.y-27}"
+          stroke="#1B2740" stroke-width="1.5" style="--len:${len.toFixed(0)}"/>`;
+  });
+  document.getElementById("edges").innerHTML=eh;
+}
+buildArchitecture(LAYERS,EDGES);
+
+$("#phases").innerHTML=PHASES.map(p=>
+ `<div class="ph" data-p="${p}"><div class="n">${p}</div><div class="p" data-pp="${p}">—</div></div>`).join("");
+const phEls={};document.querySelectorAll(".ph").forEach(e=>phEls[e.dataset.p]=e);
+
+/* ── rendering ── */
+const NODE_STYLE={
+ planned:   ["#0E1728","#243352","#4A5D7E",0],
+ scaffolded:["rgba(90,169,255,.16)","var(--exec)","#9EC4EE",4],
+ built:     ["rgba(90,169,255,.38)","var(--exec)","var(--paper)",0],
+ verified:  ["rgba(63,224,176,.30)","var(--verify)","var(--paper)",0],
+ rework:    ["rgba(255,79,110,.24)","var(--alert)","#FFC0CC",4],
+ working:   ["rgba(237,242,250,.18)","var(--paper)","var(--paper)",0]};
+
+function setComp(id,state){
+  const c=COMP[id]; if(!c) return;
+  c.state=state;
+  const g=document.querySelector(`[data-c="${id}"]`); if(!g) return;
+  const st=NODE_STYLE[state]||NODE_STYLE.planned;
+  const r=g.querySelectorAll("rect")[1], tx=g.querySelector("text");
+  r.setAttribute("fill",st[0]); r.setAttribute("stroke",st[1]); r.setAttribute("stroke-dasharray",st[3]?"5 4":"0");
+  tx.setAttribute("fill",st[2]);
+  g.className.baseVal="nd s-"+state;
+}
+function setEdge(a,b,on,col){
+  const e=document.querySelector(`[data-e="${a}>${b}"]`); if(!e) return;
+  if(on){e.classList.add("on");e.setAttribute("stroke",col||"var(--exec)");e.setAttribute("opacity",".75");}
+}
+function emit(kind,agent,detail,extra){
+  evn++;
+  const near=log.scrollHeight-log.scrollTop-log.clientHeight<50;
+  const r=document.createElement("div");r.className="ev "+kind;
+  r.innerHTML=`<span class="t">${t.toFixed(1)}</span><span><span class="a">${agent}</span> `+
+              `<span class="d">${detail}</span>${extra?' <strong>'+extra+'</strong>':''}</span>`;
+  log.appendChild(r); while(log.children.length>70) log.removeChild(log.firstChild);
+  if(near) log.scrollTop=log.scrollHeight;
+  $("#kEv").textContent=evn;
+}
+function agent(which,live,status,cur){
+  const el=$("#ag"+which);
+  el.classList.toggle("live",live);
+  el.classList.remove("stale");
+  el.querySelector(".st").textContent=status;
+  if(cur!==undefined) el.querySelector(".cur").innerHTML=cur;
+  LAST_ACTIVITY[which]=Date.now();
+}
+/* Mark lanes stale if they haven't emitted in >STALE_MS.
+   The live pulsing dot goes quiet and the status flips to "idle · stale". */
+function checkStaleness(){
+  if(mode==="SIM") return;
+  const now=Date.now();
+  ["Plan","Exec","Verify"].forEach(w=>{
+    const el=$("#ag"+w); if(!el) return;
+    const last=LAST_ACTIVITY[w];
+    if(last>0 && (now-last)>STALE_MS){
+      if(el.classList.contains("live")){
+        el.classList.remove("live"); el.classList.add("stale");
+        const s=el.querySelector(".st"); if(s && !s.textContent.includes("stale")) s.textContent="idle · stale";
+      }
+    }
+  });
+}
+function setM(which,key,v){
+  const el=$("#ag"+which).querySelector(`[data-m="${key}"]`);
+  if(el&&el.textContent!==String(v)) el.textContent=v;
+}
+function setPhase(p){
+  if(p===phase) return; phase=p;
+  const i=PHASES.indexOf(p);
+  PHASES.forEach((x,j)=>phEls[x].className="ph"+(j<i?" done":j===i?" on":""));
+  $("#mPhase").textContent=p;
+  emit("phase","zerovity-orchestrator","phase "+p+" entered");
+}
+function pct(p,v){const e=document.querySelector(`[data-pp="${p}"]`);if(e)e.textContent=v;}
+
+function renderTasks(){
+  const recent=TASKS.slice(-7).reverse();
+  $("#tkList").innerHTML=recent.map(k=>{
+    const cls=k.status==="done"?"d":k.status==="running"?"r":k.status==="failed"?"f":"q";
+    return `<div class="tk"><span class="id">${k.id}</span><span>${k.title}</span>`+
+           `<span class="s ${cls}">${k.status}</span></div>`;}).join("");
+  $("#tkCount").textContent=TASKS.filter(k=>k.status==="done").length+" / "+TASKS.length;
+}
+
+function refresh(){
+  const done=TASKS.filter(k=>k.status==="done").length,
+        run =TASKS.filter(k=>k.status==="running").length,
+        tot =TASKS.length||1;
+  setM("Exec","done",done);setM("Exec","inflight",run);
+  setM("Plan","planned",TASKS.length);
+  const comps=Object.values(COMP), built=comps.filter(c=>["built","verified"].includes(c.state)).length,
+        ver=comps.filter(c=>c.state==="verified").length, planned=comps.filter(c=>c.state!=="ghost").length;
+  setM("Plan","comps",planned);setM("Verify","passed",ver);setM("Verify","failed",rework);
+  const p1=Math.round(done/tot*100), p2=Math.round(ver/comps.length*100);
+  $("#kPct").textContent=p1+"%";$("#bPct").style.width=p1+"%";
+  $("#kArch").textContent=p2+"%";$("#bArch").style.width=p2+"%";
+  $("#kRework").textContent=rework;
+  $("#kFpy").textContent=attempts?Math.round(firstPass/attempts*100)+"%":"—";
+  $("#archSub").textContent=planned?`${planned} planned · ${built} built · ${ver} verified`:"nothing built yet";
+  $("#mThru").textContent=t>4?(done/(t/60)).toFixed(1):"0.0";
+  const i=PHASES.indexOf(phase);
+  if(i>=0) pct(phase,phase==="BUILD"?p1+"%":phase==="VERIFY"?p2+"%":"active");
+  PHASES.slice(0,Math.max(0,i)).forEach(x=>pct(x,"done"));
+  renderTasks();
+}
+
+/* ── end card ── */
+let ended=false;
+function endRun(){
+  if(ended) return; ended=true;
+  setPhase("SHIP");
+  const comps=Object.values(COMP), ver=comps.filter(c=>c.state==="verified").length,
+        done=TASKS.filter(k=>k.status==="done").length;
+  $("#ec1").textContent=ver;$("#ec2").textContent=done;
+  $("#ec3").textContent=attempts?Math.round(firstPass/attempts*100)+"%":"100%";
+  $("#ec4").textContent="0";$("#ec5").textContent=$("#clock").textContent;
+  $("#endcard").classList.add("on");
+  $("#mStat").textContent="shipped";$("#mStat").style.color="var(--verify)";
+  ["Plan","Exec","Verify"].forEach(a=>agent(a,false,"complete"));
+  const word="Shipped", el=$("#ecType"); el.textContent="";
+  let i=0;(function type(){if(i<=word.length){el.textContent=word.slice(0,i++);setTimeout(type,120);}
+    else{setTimeout(()=>$("#ecSub").classList.add("on"),260);
+         setTimeout(()=>$("#ecRow").classList.add("on"),700);}})();
+  emit("verify",AGENT.verifier,"all gates green · release candidate sealed","SHIPPED");
+}
+
+/* ═══ SIMULATED STREAM — replaced entirely when a real feed is attached ═══ */
+function buildSim(){
+  simQ=[];simI=0;
+  const ids=Object.keys(COMP), push=(t,f)=>simQ.push({t,f});
+  push(0.4,()=>{setPhase("PLAN");agent("Plan",true,"decomposing","Reading objective — <b>Pulse platform, intake to resolution</b>");
+    emit("plan",AGENT.planner,"objective received · decomposing into work packages");});
+  ids.forEach((id,i)=>{const at=1.4+i*0.62;
+    push(at,()=>{setComp(id,"planned");
+      emit("plan",AGENT.planner,"component planned · "+COMP[id].label,id);});});
+  let tn=0;
+  ids.forEach((id,i)=>{["scaffold","implement","wire","test"].forEach((k,j)=>{
+    tn++;const tid="T-"+String(tn).padStart(3,"0");
+    push(1.8+i*0.62+j*0.12,()=>{TASKS.push({id:tid,title:k+" · "+COMP[id].label,status:"queued",comp:id});});});});
+  push(11.5,()=>{agent("Plan",false,"complete","Plan sealed — <b>"+TASKS.length+" tasks</b> across "+ids.length+" components");
+    emit("plan",AGENT.planner,"plan sealed","64 tasks");});
+
+  push(12.2,()=>{setPhase("SCAFFOLD");agent("Exec",true,"scaffolding");});
+  ids.forEach((id,i)=>{const at=12.6+i*0.72;
+    push(at,()=>{setComp(id,"working");agent("Exec",true,"scaffolding","Scaffolding <b>"+COMP[id].label+"</b>");
+      emit("exec",AGENT.executor,"scaffold "+COMP[id].label);});
+    push(at+0.5,()=>{setComp(id,"scaffolded");
+      const k=TASKS.find(x=>x.comp===id&&x.status==="queued");if(k)k.status="done";});});
+
+  push(24.5,()=>{setPhase("BUILD");});
+  ids.forEach((id,i)=>{const at=25+i*1.55;
+    push(at,()=>{setComp(id,"working");agent("Exec",true,"building","Implementing <b>"+COMP[id].label+"</b>");
+      const k=TASKS.find(x=>x.comp===id&&x.status==="queued");if(k)k.status="running";
+      emit("exec",AGENT.executor,"implement "+COMP[id].label,"claude-code");});
+    push(at+1.05,()=>{setComp(id,"built");
+      TASKS.filter(x=>x.comp===id&&x.status!=="done").slice(0,2).forEach(x=>x.status="done");
+      emit("exec",AGENT.executor,COMP[id].label+" built · unit tests green");});});
+
+  push(50,()=>{setPhase("INTEGRATE");agent("Exec",true,"wiring");});
+  EDGES.forEach(([a,b],i)=>{push(50.4+i*0.62,()=>{setEdge(a,b,true,"var(--exec)");
+    emit("exec",AGENT.executor,"wired "+COMP[a].label+" → "+COMP[b].label);});});
+  push(60.5,()=>{TASKS.forEach(x=>{if(x.status!=="done")x.status="done";});
+    agent("Exec",false,"handing off","All components wired — handing to verification");});
+
+  push(61.5,()=>{setPhase("VERIFY");agent("Verify",true,"scoring");});
+  ids.forEach((id,i)=>{const at=62+i*1.42, bad=(i===4||i===9);
+    push(at,()=>{setComp(id,"working");agent("Verify",true,"scoring","Verifying <b>"+COMP[id].label+"</b>");});
+    if(bad){
+      push(at+0.7,()=>{setComp(id,"rework");rework++;attempts++;
+        emit("fail",AGENT.verifier,COMP[id].label+" failed contract test → back to executor","rework");});
+      push(at+1.5,()=>{setComp(id,"working");agent("Exec",true,"re-fixing","Re-fixing <b>"+COMP[id].label+"</b>");
+        emit("exec",AGENT.executor,"patch "+COMP[id].label+" · contract corrected");});
+      push(at+2.3,()=>{setComp(id,"verified");agent("Exec",false,"idle");
+        EDGES.filter(e=>e[0]===id||e[1]===id).forEach(e=>setEdge(e[0],e[1],true,"var(--verify)"));
+        emit("verify",AGENT.verifier,COMP[id].label+" re-verified","pass");});
+    } else {
+      push(at+0.75,()=>{setComp(id,"verified");attempts++;firstPass++;
+        EDGES.filter(e=>e[0]===id||e[1]===id).forEach(e=>setEdge(e[0],e[1],true,"var(--verify)"));
+        emit("verify",AGENT.verifier,COMP[id].label+" verified · contract + integration green");});}});
+  push(85,()=>{agent("Verify",false,"complete","All components verified");endRun();});
+}
+
+/* ═══ REAL FEED — window.zerovity.emit / ?feed= / ?sse= ═══ */
+function ingest(e){
+  if(typeof e==="string"){try{e=JSON.parse(e);}catch{return;}}
+  if(e.t!=null) t=Math.max(t,+e.t);
+  if(wallStartMs===0) wallStartMs=Date.now();
+  const ag=e.agent||"", kind=ag.includes("plan")?"plan":ag.includes("exec")?"exec":
+           ag.includes("verif")?"verify":e.status==="failed"?"fail":"";
+  /* Any real event refreshes the source label so users know the console is live. */
+  $("#feedMode").textContent = mode==="SSE" ? "live · SSE" : mode==="FILE" ? "live · JSONL" : $("#feedMode").textContent;
+  if(e.type==="layout"&&(e.layers||e.edges)){
+    LAYERS=e.layers||LAYERS; EDGES=e.edges||EDGES;
+    TASKS=[]; rework=0; firstPass=0; attempts=0;
+    buildArchitecture(LAYERS,EDGES);
+    if(e.appName) $("#appName").textContent=e.appName;
+    if(e.run) $("#runId").textContent=e.run;
+    $("#archSub").textContent=`${e.appName||"your application"} · ${Object.keys(COMP).length} components declared`;
+    emit("plan",ag||AGENT.planner,"application architecture declared",
+         Object.keys(COMP).length+" components / "+(EDGES||[]).length+" edges");
+    refresh(); return;
+  }
+  if(e.run && $("#runId").textContent==="zv-—") $("#runId").textContent=e.run;
+  if(e.type==="phase"&&e.phase) setPhase(e.phase);
+  if(e.type==="component"&&e.component){
+    setComp(e.component, e.state==="rework"?"rework":e.state||"planned");
+    if(e.state==="rework") rework++;
+    if(e.state==="verified"){attempts++;firstPass++;
+      EDGES.filter(x=>x[0]===e.component||x[1]===e.component).forEach(x=>setEdge(x[0],x[1],true,"var(--verify)"));}
+  }
+  if(e.type==="edge"&&e.from&&e.to) setEdge(e.from,e.to,true,e.state==="verified"?"var(--verify)":"var(--exec)");
+  if(e.type==="task"&&e.task){
+    let k=TASKS.find(x=>x.id===e.task);
+    if(!k){k={id:e.task,title:e.title||"task",status:e.status||"queued",comp:e.component};TASKS.push(k);}
+    else{k.status=e.status||k.status;if(e.title)k.title=e.title;}
+  }
+  if(ag){const w=kind==="plan"?"Plan":kind==="exec"?"Exec":kind==="verify"?"Verify":null;
+    if(w) agent(w,e.status!=="done",e.status||"working",e.title?("<b>"+e.title+"</b>"):undefined);}
+  if(e.title||e.detail) emit(kind,ag||"zerovity",[e.title,e.detail].filter(Boolean).join(" · "),
+    e.status&&e.status!=="running"?e.status:"");
+  if(e.phase==="SHIP") endRun();
+  refresh();
+}
+window.zerovity={emit:ingest, reset:()=>location.reload()};
+
+(()=>{const q=new URLSearchParams(location.search);
+ const feed=q.get("feed"), sse=q.get("sse");
+ if(sse||feed){
+   /* Real-feed mode — replace the demo layout with an empty-state stub so
+      the dashboard says "awaiting plan" until a real `layout` event lands. */
+   LAYERS=EMPTY_LAYERS.map(x=>x); EDGES=EMPTY_EDGES.slice();
+   buildArchitecture(LAYERS,EDGES);
+   $("#archSub").textContent="awaiting /zerovity:new-project to declare your application architecture";
+ }
+ if(sse){mode="SSE";$("#srcName").textContent="SSE";$("#feedMode").textContent="connecting · "+sse;
+   const es=new EventSource(sse);
+   es.onmessage=m=>ingest(m.data);
+   es.onerror=()=>{$("#mStat").textContent="reconnecting";$("#mStat").style.color="var(--warn)";};
+   es.onopen=()=>{$("#mStat").textContent="live";$("#mStat").style.color="var(--exec)";};
+   running=false;}
+ else if(feed){mode="FILE";$("#srcName").textContent="JSONL";$("#feedMode").textContent="polling · "+feed;
+   let off=0;running=false;
+   setInterval(async()=>{try{
+     const r=await fetch(feed+(feed.includes("?")?"&":"?")+"_="+off,
+                         {headers:{Range:"bytes="+off+"-"},cache:"no-store"});
+     if(!r.ok && r.status!==206) return;
+     const txt=await r.text();if(!txt)return;
+     off+=new Blob([txt]).size;
+     txt.split("\n").filter(Boolean).forEach(ingest);
+   }catch(err){}},700);}
+ /* Stale-lane checker — fires every 3s in real-feed mode only. */
+ setInterval(checkStaleness, 3000);
+ })();
+
+/* ── clock + sim driver ── */
+function reset(){
+  if(mode==="SIM") buildArchitecture(LAYERS,EDGES);
+  Object.keys(COMP).forEach(id=>setComp(id,"ghost"));
+  document.querySelectorAll(".edge").forEach(e=>{e.classList.remove("on");
+    e.setAttribute("stroke","#1B2740");e.setAttribute("opacity","1");});
+  TASKS=[];t=0;evn=0;rework=0;firstPass=0;attempts=0;phase="";ended=false;
+  log.innerHTML="";$("#endcard").classList.remove("on");
+  $("#ecSub").classList.remove("on");$("#ecRow").classList.remove("on");
+  $("#mStat").textContent="running";$("#mStat").style.color="var(--exec)";
+  PHASES.forEach(p=>{phEls[p].className="ph";pct(p,"—");});
+  ["Plan","Exec","Verify"].forEach(a=>agent(a,false,"idle"));
+  $("#agPlan").querySelector(".cur").textContent="Waiting for objective.";
+  $("#agExec").querySelector(".cur").textContent="No task assigned.";
+  $("#agVerify").querySelector(".cur").textContent="Nothing to verify yet.";
+  if(mode==="SIM") buildSim();
+  refresh();
+}
+let prev=performance.now();
+function frame(now){
+  const dt=Math.min(.1,(now-prev)/1000)*speed;prev=now;
+  if(running&&mode==="SIM"){
+    t+=dt;
+    while(simI<simQ.length&&simQ[simI].t<=t){simQ[simI].f();simI++;}
+    refresh();
+  } else if(wallStartMs>0){
+    /* In real-feed mode t advances by wall clock so the elapsed timer keeps
+       ticking even when events are sparse. */
+    t=(Date.now()-wallStartMs)/1000;
+  }
+  const m=Math.floor(t/60),s2=Math.floor(t%60);
+  $("#clock").textContent=String(m).padStart(2,"0")+":"+String(s2).padStart(2,"0");
+  requestAnimationFrame(frame);
+}
+$("#bPlay").onclick=e=>{running=!running;e.target.textContent=running?"Pause":"Resume";
+  e.target.classList.toggle("act",running);prev=performance.now();};
+$("#bRe").onclick=()=>{reset();running=true;$("#bPlay").textContent="Pause";$("#bPlay").classList.add("act");};
+document.querySelectorAll(".sp").forEach(b=>b.onclick=()=>{speed=+b.dataset.s;
+  document.querySelectorAll(".sp").forEach(x=>x.classList.remove("act"));b.classList.add("act");});
+reset();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

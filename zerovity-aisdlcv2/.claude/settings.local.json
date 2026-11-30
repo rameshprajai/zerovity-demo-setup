@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -v \":0$\")",
+      "Bash(node scripts/lint-references.js)",
+      "Bash(node -e ' *)",
+      "Bash(node --check C:/raep-raepnew/zerovity-platform/templates/hooks/zerovity/spec-validator.js)",
+      "Bash(node tests/hooks/secret-scanner.test.js)",
+      "PowerShell($py = Get-Content \"$env:USERPROFILE\\\\.claude\\\\skills\\\\graphify\\\\.graphify_version\" -ErrorAction SilentlyContinue; if \\(-not $py\\) { $py = \"python\" }; & python -c \"import graphify.extract as e; import inspect; print\\(inspect.getsourcefile\\(e\\)\\)\" 2>&1 | Out-String)"
+    ]
+  }
+}

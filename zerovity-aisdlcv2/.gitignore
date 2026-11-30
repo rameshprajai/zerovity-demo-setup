@@ -1,0 +1,65 @@
+# Zerovity — .gitignore
+
+# ─── Node ──────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnp/
+.pnp.js
+
+# ─── Python (bootstrap scripts, tiktoken pre-pass) ─────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.python-version
+
+# ─── OS / editor ───────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/*.local.json
+*.iml
+
+# ─── Runtime state (do NOT check in) ───────────────────────────────
+# Live event stream and run trackers — regenerated per project
+.zerovity/events.jsonl
+.zerovity/events-*.jsonl
+.zerovity/run.json
+.zerovity/console/server.pid
+.zerovity/audit.jsonl
+.zerovity/loop/dashboard.pid
+.zerovity/loop/snapshot.json
+.zerovity/loop/snapshot.json.tmp
+
+# Impact-scan cache written per phase
+.planning/graphs/.impact-scan.json
+.planning/graphs/.last-build-snapshot.json
+
+# External graphify tool output (users regenerate locally)
+graphify-out/
+
+# ─── Env / secrets (belt-and-braces) ───────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+id_rsa*
+
+# ─── Build / cache artifacts ───────────────────────────────────────
+dist/
+build/
+coverage/
+.nyc_output/
+*.log
+
+# ─── Test workspaces (Playwright etc.) ─────────────────────────────
+test-results/
+playwright-report/

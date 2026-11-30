@@ -1,0 +1,13 @@
+{
+  "zerovity.profile": "default",
+  "zerovity.techStack": {
+    "frontend": "react",
+    "backend": "typescript",
+    "database": "sqlite"
+  },
+  "zerovity.enabled": true,
+  "github.copilot.enable": {
+    "*": true
+  },
+  "github.copilot.chat.enabled": true
+}

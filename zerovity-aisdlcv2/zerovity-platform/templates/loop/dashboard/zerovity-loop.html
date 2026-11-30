@@ -1,0 +1,676 @@
+
+<meta charset="utf-8" />
+<title>Zerovity Loop (Azure mirror)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+:root{
+  --ink:#060B16;
+  --panel:#0B1424;
+  --panel-2:#0E1930;
+  --line:#1B2A45;
+  --line-bright:#2A4470;
+  --text:#DCE7F7;
+  --text-dim:#7C90B0;
+  --text-faint:#4A5C7A;
+  --impl:#4D9FFF;
+  --impl-glow:rgba(77,159,255,.55);
+  --verify:#3DE8A0;
+  --verify-glow:rgba(61,232,160,.5);
+  --amber:#FFB84D;
+  --danger:#FF5C7A;
+  --danger-glow:rgba(255,92,122,.5);
+  --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --disp: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--ink);
+  color:var(--text);
+  font-family:var(--body);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+.bg .grid{
+  position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(77,159,255,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(77,159,255,.045) 1px,transparent 1px);
+  background-size:56px 56px;
+  mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 30%,transparent 100%);
+}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.35;animation:drift 22s ease-in-out infinite alternate}
+.orb.a{width:520px;height:520px;background:#123B6E;top:-160px;left:-120px}
+.orb.b{width:420px;height:420px;background:#0D3D2E;top:30%;right:-160px;animation-delay:-8s}
+.orb.c{width:380px;height:380px;background:#1A2A5E;bottom:-140px;left:32%;animation-delay:-14s}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(60px,40px) scale(1.12)}}
+
+.wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:28px 28px 72px}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:6px 2px 26px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px}
+.mark{
+  width:44px;height:44px;border-radius:12px;position:relative;
+  background:conic-gradient(from 210deg,#1E5FCC,#4D9FFF,#2AC98F,#1E5FCC);
+  box-shadow:0 0 24px rgba(77,159,255,.35);
+  animation:markSpin 14s linear infinite;
+}
+.mark::after{content:'';position:absolute;inset:5px;border-radius:8px;background:var(--ink)}
+.mark::before{content:'';position:absolute;inset:14px;border-radius:50%;background:var(--impl);box-shadow:0 0 12px var(--impl-glow);z-index:1;animation:corePulse 2.4s ease-in-out infinite}
+@keyframes markSpin{to{transform:rotate(360deg)}}
+@keyframes corePulse{0%,100%{opacity:.9;transform:scale(1)}50%{opacity:.5;transform:scale(.82)}}
+.brand h1{font-family:var(--disp);font-size:1.45rem;font-weight:700;letter-spacing:.14em}
+.brand h1 span{color:var(--impl)}
+.brand small{display:block;font-family:var(--mono);font-size:.68rem;color:var(--text-dim);letter-spacing:.08em;margin-top:2px}
+.live{display:flex;align-items:center;gap:18px;font-family:var(--mono);font-size:.75rem}
+.live .clock{color:var(--text-dim);letter-spacing:.06em}
+.live .pill{
+  display:flex;align-items:center;gap:8px;padding:7px 14px;border:1px solid var(--line-bright);
+  border-radius:99px;color:var(--text-dim);background:rgba(255,255,255,.03);letter-spacing:.14em;
+}
+.live .dot{width:8px;height:8px;border-radius:50%;background:var(--impl);box-shadow:0 0 10px var(--impl-glow);animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+
+.banner{margin-bottom:22px;padding:14px 20px;border-radius:14px;border:1px solid rgba(255,184,77,.35);background:linear-gradient(90deg,rgba(255,184,77,.10),rgba(255,184,77,.04));color:#FFE3B0;font-size:.85rem;font-family:var(--body)}
+.banner.esc{border-color:rgba(255,92,122,.35);background:linear-gradient(90deg,rgba(255,92,122,.10),rgba(255,184,77,.06));color:#FFD9E0}
+.banner.hide{display:none}
+
+.hero{
+  display:grid;grid-template-columns:300px 1fr;gap:36px;align-items:center;
+  background:linear-gradient(150deg,var(--panel-2),var(--panel) 60%);
+  border:1px solid var(--line);border-radius:22px;padding:36px 40px;
+  position:relative;overflow:hidden;
+}
+.reactor{position:relative;width:280px;height:280px;justify-self:center}
+.reactor svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-track{fill:none;stroke:var(--line);stroke-width:10}
+.ring-fill{
+  fill:none;stroke:url(#ringGrad);stroke-width:10;stroke-linecap:round;
+  filter:drop-shadow(0 0 8px var(--impl-glow));
+  transition:stroke-dashoffset 1.2s cubic-bezier(.22,1,.36,1);
+}
+.ring-tick{fill:none;stroke:var(--line-bright);stroke-width:2;stroke-dasharray:2 10;opacity:.6}
+.radar{
+  position:absolute;inset:26px;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(77,159,255,.22),transparent 24%);
+  animation:radar 4.5s linear infinite;
+  mask-image:radial-gradient(circle,transparent 55%,#000 56%);
+}
+@keyframes radar{to{transform:rotate(360deg)}}
+.reactor .core{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.core .pct{font-family:var(--disp);font-size:3.4rem;font-weight:700;letter-spacing:-.02em;
+  background:linear-gradient(180deg,#EAF3FF,#8FC1FF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.core .lbl{font-family:var(--mono);font-size:.68rem;letter-spacing:.3em;color:var(--text-dim);text-transform:uppercase}
+
+.hero-right .loop-tag{
+  display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:.68rem;
+  letter-spacing:.22em;color:var(--text-dim);border:1px solid var(--line-bright);
+  background:rgba(255,255,255,.03);border-radius:99px;padding:6px 14px;margin-bottom:14px;
+}
+.loop-tag .dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.hero-right h2{font-family:var(--disp);font-size:2.1rem;font-weight:700;letter-spacing:-.01em}
+.hero-right h2 code{font-family:var(--mono);color:var(--impl);font-size:.85em;font-weight:600}
+.hero-right p{color:var(--text-dim);margin-top:8px;font-size:.92rem;max-width:56ch;line-height:1.55}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:26px}
+.stat{background:rgba(255,255,255,.02);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat b{display:block;font-family:var(--disp);font-size:1.5rem;font-weight:700}
+.stat.phase b{font-family:var(--mono);font-size:1.05rem;color:var(--impl);padding-top:6px}
+.stat.elapsed b{font-family:var(--mono);font-size:1.15rem;color:var(--amber);padding-top:6px}
+.stat.elapsed.done b{color:var(--verify)}
+.stat.tokens b{color:#BFE0FF}
+.stat.blocked b{color:var(--verify)}
+.stat.blocked.has-blocked b{color:var(--danger)}
+.stat span{display:block;font-family:var(--mono);font-size:.62rem;color:var(--text-faint);letter-spacing:.14em;text-transform:uppercase;margin-top:5px}
+
+.section-h{display:flex;align-items:baseline;gap:14px;margin:44px 0 18px}
+.section-h h3{font-family:var(--disp);font-size:.95rem;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--text)}
+.section-h .rule{flex:1;height:1px;background:linear-gradient(90deg,var(--line-bright),transparent)}
+.section-h .meta{font-family:var(--mono);font-size:.68rem;color:var(--text-faint)}
+
+.timeline-shell{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:34px 10px 26px;overflow-x:auto}
+.timeline{display:flex;position:relative;padding:0 28px}
+.phase{flex:1 1 0;min-width:96px;position:relative;display:flex;flex-direction:column;align-items:center;text-align:center}
+.phase .node{
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;position:relative;z-index:2;
+  background:var(--panel-2);border:2px solid var(--line-bright);color:var(--text-faint);
+  font-family:var(--mono);font-size:.66rem;
+}
+.phase .bar{position:absolute;top:16px;left:50%;width:100%;height:2px;background:var(--line);z-index:1}
+.phase:last-child .bar{display:none}
+.phase.done .node{border-color:var(--verify);background:rgba(61,232,160,.12);color:var(--verify)}
+.phase.done .bar{background:linear-gradient(90deg,var(--verify),rgba(61,232,160,.35))}
+.phase.current .node{
+  border-color:var(--impl);background:rgba(77,159,255,.14);color:#BFE0FF;
+  box-shadow:0 0 0 0 var(--impl-glow);animation:ripple 2s ease-out infinite;
+}
+@keyframes ripple{0%{box-shadow:0 0 0 0 var(--impl-glow)}70%{box-shadow:0 0 0 16px rgba(77,159,255,0)}100%{box-shadow:0 0 0 0 rgba(77,159,255,0)}}
+.phase.current .bar{background:linear-gradient(90deg,var(--impl),rgba(77,159,255,.35))}
+.phase.blocked .node{border-color:var(--danger);background:rgba(255,92,122,.14);color:var(--danger);animation:none}
+.phase.blocked .bar{background:linear-gradient(90deg,var(--danger),rgba(255,92,122,.35))}
+.phase .name{margin-top:12px;font-size:.7rem;line-height:1.3;color:var(--text-dim);max-width:110px;font-weight:500}
+.phase.done .name{color:#9ADFC0}
+.phase.current .name{color:#BFE0FF;font-weight:600}
+.phase.blocked .name{color:#FFC2CE;font-weight:600}
+.phase .sub{font-family:var(--mono);font-size:.58rem;color:var(--text-faint);margin-top:3px;letter-spacing:.08em}
+.phase.current .sub{color:var(--impl)}
+.phase.blocked .sub{color:var(--danger)}
+.phase.end .node{border-style:dashed}
+
+.lower{display:grid;grid-template-columns:1fr;gap:22px;margin-top:8px;align-items:start}
+.arch{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px}
+.arch h4{
+  font-family:var(--disp);font-size:.8rem;font-weight:600;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--text-dim);margin-bottom:18px;display:flex;align-items:center;gap:10px;
+}
+.arch h4::before{content:'';width:8px;height:8px;background:var(--impl);box-shadow:0 0 8px var(--impl-glow);border-radius:2px}
+.arch-empty{color:var(--text-faint);font-size:.82rem}
+.layers{display:flex;flex-direction:column}
+.layer{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(255,255,255,.015)}
+.layer-label{font-family:var(--mono);font-size:.62rem;letter-spacing:.18em;color:var(--text-faint);text-transform:uppercase;margin-bottom:12px}
+.layer-nodes{display:flex;flex-wrap:wrap;gap:9px}
+.connector{display:flex;justify-content:center;padding:5px 0}
+.connector .cline{width:2px;height:16px;background:linear-gradient(var(--line-bright),var(--line));position:relative}
+.connector .cline::after{content:'';position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--line-bright)}
+.node{
+  font-family:var(--mono);font-size:.72rem;padding:8px 13px;border-radius:10px;
+  border:1px solid var(--line-bright);background:rgba(255,255,255,.02);color:var(--text);
+  display:inline-flex;align-items:center;gap:8px;cursor:default;
+}
+.node i{width:7px;height:7px;border-radius:50%;flex:none}
+.node.done{border-color:rgba(61,232,160,.5);background:rgba(61,232,160,.06)}
+.node.done i{background:var(--verify);box-shadow:0 0 7px var(--verify-glow)}
+.node.building{border-color:rgba(77,159,255,.55);color:#BFE0FF;background:rgba(77,159,255,.07)}
+.node.building i{background:var(--impl);box-shadow:0 0 7px var(--impl-glow);animation:blink 1.4s infinite}
+.node.blocked{border-color:rgba(255,92,122,.55);color:#FFC2CE;background:rgba(255,92,122,.08)}
+.node.blocked i{background:var(--danger);box-shadow:0 0 7px var(--danger-glow)}
+.node.pending{color:var(--text-dim);border-style:dashed}
+.node.pending i{background:var(--text-faint)}
+.legend{display:flex;gap:16px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.legend span{font-family:var(--mono);font-size:.6rem;color:var(--text-faint);display:flex;align-items:center;gap:6px;letter-spacing:.08em}
+.legend i{width:7px;height:7px;border-radius:50%}
+.legend .lv{background:var(--verify)}.legend .lb{background:var(--impl)}.legend .lp{background:var(--text-faint)}.legend .ld{background:var(--danger)}
+
+.feed{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;margin-top:22px}
+.feed h4{
+  font-family:var(--disp);font-size:.8rem;font-weight:600;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--text-dim);margin-bottom:18px;display:flex;align-items:center;gap:10px;
+}
+.feed h4::before{content:'';width:8px;height:8px;background:var(--impl);box-shadow:0 0 8px var(--impl-glow);border-radius:2px}
+.stream{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;padding-right:5px}
+.stream::-webkit-scrollbar{width:5px}
+.stream::-webkit-scrollbar-thumb{background:var(--line-bright);border-radius:99px}
+.ev{display:flex;gap:11px;align-items:baseline;font-size:.74rem;padding:9px 11px;border-radius:9px;
+  background:rgba(255,255,255,.02);border-left:2px solid var(--text-faint)}
+.ev.info{border-left-color:var(--impl)}
+.ev.success{border-left-color:var(--verify)}
+.ev.warning{border-left-color:var(--amber)}
+.ev.error{border-left-color:var(--danger)}
+.ev .t{font-family:var(--mono);font-size:.58rem;color:var(--text-faint);flex:none}
+.ev .who{font-family:var(--mono);font-size:.58rem;color:var(--text-dim);flex:none;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev span:last-child{color:var(--text);line-height:1.45}
+.ev.warning span:last-child{color:var(--amber)}
+.ev.error span:last-child{color:var(--danger)}
+.ev.success span:last-child{color:#9ADFC0}
+.empty{font-family:var(--mono);font-size:.66rem;color:var(--text-faint);text-align:center;padding:22px 10px;line-height:1.7}
+
+.mirror-note{
+  margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 24px;
+  font-family:var(--mono);font-size:.72rem;color:var(--text-faint);line-height:1.7;
+}
+.mirror-note code{color:var(--text-dim)}
+
+footer{margin-top:40px;text-align:center;font-family:var(--mono);font-size:.62rem;color:var(--text-faint);letter-spacing:.14em}
+
+@media (max-width:960px){
+  .hero{grid-template-columns:1fr;padding:28px;text-align:center}
+  .hero-right p{margin:8px auto 0}
+  .reactor{width:230px;height:230px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s !important;animation-iteration-count:1 !important;transition-duration:.001s !important}
+}
+</style>
+
+<div class="bg">
+  <div class="grid"></div>
+  <div class="orb a"></div><div class="orb b"></div><div class="orb c"></div>
+</div>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="mark" aria-hidden="true"></div>
+      <div>
+        <h1>ZEROVITY <span>LOOP</span></h1>
+        <small id="subtitle">AZURE MIRROR &middot; READ-ONLY</small>
+      </div>
+    </div>
+    <div class="live">
+      <span id="updated"></span>
+      <span class="pill"><span class="dot"></span><span>POLLED SNAPSHOT</span></span>
+    </div>
+  </header>
+
+  <div class="banner hide" id="banner"></div>
+
+  <section class="hero">
+    <div class="reactor" id="reactor" role="img" aria-label="0 percent complete">
+      <div class="radar"></div>
+      <svg viewBox="0 0 200 200">
+        <defs>
+          <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#4D9FFF"/>
+            <stop offset="100%" stop-color="#3DE8A0"/>
+          </linearGradient>
+        </defs>
+        <circle class="ring-tick" cx="100" cy="100" r="76"/>
+        <circle class="ring-track" cx="100" cy="100" r="88"/>
+        <circle class="ring-fill" id="ringFill" cx="100" cy="100" r="88"
+                stroke-dasharray="552.9" stroke-dashoffset="552.9"/>
+      </svg>
+      <div class="core">
+        <div class="pct"><span id="pctNum">0</span>%</div>
+        <div class="lbl">complete</div>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <span class="loop-tag" id="loop-tag"><span class="dot" id="loop-tag-dot"></span><span id="loop-tag-text">idle</span></span>
+      <h2 id="hero-title">Waiting for engagement&hellip;</h2>
+      <p id="hero-sub">No /zerovity:loop run detected yet.</p>
+      <div class="stats">
+        <div class="stat phase"><b id="stat-phase">&ndash;</b><span>current phase</span></div>
+        <div class="stat elapsed"><b id="stat-elapsed">0s</b><span id="stat-elapsed-label">elapsed</span></div>
+        <div class="stat"><b id="stat-verified">0</b><span>phases verified</span></div>
+        <div class="stat"><b id="stat-total">0</b><span>total phases</span></div>
+        <div class="stat blocked" id="stat-blocked-wrap"><b id="stat-blocked">0</b><span>blocked</span></div>
+        <div class="stat tokens"><b id="stat-tokens">0</b><span>tokens used</span></div>
+        <div class="stat"><b id="stat-tokens-phase">0</b><span>tokens &middot; this phase</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-h">
+    <h3>Build Sequence</h3>
+    <div class="rule"></div>
+    <span class="meta" id="timeline-meta">AWAITING PLAN</span>
+  </div>
+  <div class="timeline-shell">
+    <div class="timeline" id="timeline"></div>
+  </div>
+
+  <div class="lower">
+    <section class="arch">
+      <h4>Target Architecture</h4>
+      <div class="layers" id="arch-layers"><div class="arch-empty">Not designed yet.</div></div>
+      <div class="legend">
+        <span><i class="lv"></i>VERIFIED</span>
+        <span><i class="lb"></i>BUILDING</span>
+        <span><i class="lp"></i>QUEUED</span>
+        <span><i class="ld"></i>BLOCKED</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="feed">
+    <h4>Live Activity</h4>
+    <div class="stream" id="stream"><div class="empty">No events yet.</div></div>
+  </div>
+
+  <div class="mirror-note">
+    Read-only mirror of a single /zerovity:loop engagement. Status refreshes every 20s;
+    the activity feed below shows the last 50 progress events, mirrored from the
+    engagement's local dashboard roughly every 45s. For the full instant, per-action
+    feed, run <code>node .zerovity/loop/dashboard/launch.js --open</code> from the
+    engagement repo.
+  </div>
+
+  <footer>ZEROVITY LOOP &middot; READ-ONLY &middot; LIVE SNAPSHOT (SSE)</footer>
+</div>
+
+<script>
+(function () {
+  // Azure mirror URL (use ?src=<url> to restore remote mode)
+  // var BLOB_URL = 'https://stzerovitycmd7337b6.blob.core.windows.net/loop/snapshot.json?se=2027-07-25T00%3A00%3A00Z&sp=r&sv=2022-11-02&sr=b&sig=Oasn0zHAmq49%2B8eI8sp3BGbolaveAQ7CwndLkIohx38%3D';
+  var BLOB_URL = './snapshot.json';
+  var params = new URLSearchParams(location.search);
+  var src = params.get('src') || BLOB_URL;
+  var RING_C = 2 * Math.PI * 88;
+  var STAGE_LABEL = { intent: 'Intent', implementation: 'Implementation', verification: 'Verification', complete: 'Complete', escalation: 'Escalation' };
+  var STAGE_COLOR = { intent: 'var(--text-dim)', implementation: 'var(--impl)', verification: 'var(--amber)', complete: 'var(--verify)', escalation: 'var(--danger)' };
+  var LAYER_ORDER = ['agentic', 'core', 'sidecar'];
+  var LAYER_LABEL = { agentic: 'Agentic Layer', core: 'Core Domain Services', sidecar: 'Cross-Cutting Sidecars' };
+
+  function el(id) { return document.getElementById(id); }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function formatTokens(n) {
+    if (typeof n !== 'number') return '–';
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+    return String(n);
+  }
+
+  function fmtElapsed(ts) {
+    if (!ts) return '';
+    var ms = Date.now() - Date.parse(ts);
+    if (ms < 0) ms = 0;
+    var s = Math.floor(ms / 1000);
+    if (s < 60) return s + 's ago';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + 'm ago';
+    return Math.floor(m / 60) + 'h ago';
+  }
+
+  // Duration formatter for the elapsed-time tile — reads short and dense:
+  //   < 1 min  → "42s"
+  //   < 1 hour → "12m 34s"
+  //   ≥ 1 hour → "2h 15m"
+  function fmtDuration(fromIso, toIso) {
+    if (!fromIso) return '–';
+    var fromMs = Date.parse(fromIso);
+    var toMs = toIso ? Date.parse(toIso) : Date.now();
+    if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return '–';
+    var sec = Math.max(0, Math.floor((toMs - fromMs) / 1000));
+    if (sec < 60) return sec + 's';
+    var min = Math.floor(sec / 60);
+    var remSec = sec % 60;
+    if (min < 60) return min + 'm ' + (remSec < 10 ? '0' : '') + remSec + 's';
+    var hr = Math.floor(min / 60);
+    var remMin = min % 60;
+    return hr + 'h ' + (remMin < 10 ? '0' : '') + remMin + 'm';
+  }
+
+  function setModePill(loopStage) {
+    if (!loopStage || !STAGE_LABEL[loopStage]) return;
+    var tag = el('loop-tag');
+    var color = STAGE_COLOR[loopStage];
+    tag.style.color = color;
+    tag.style.borderColor = color;
+    el('loop-tag-text').textContent = STAGE_LABEL[loopStage] + ' loop';
+  }
+
+  function currentStage(m, totals) {
+    if (!m.spec_frozen) return m.current_phase ? 'intent' : null;
+    if (totals.blocked > 0) return 'escalation';
+    if (totals.total > 0 && totals.verified === totals.total) return 'complete';
+    return 'implementation';
+  }
+
+  /**
+   * Resolve the "current" phase for display purposes. Prefer the explicit
+   * m.current_phase; if the agent forgot to set it (or set it stale), fall
+   * back to the first non-verified, non-blocked phase — that's what a human
+   * watching the run would infer. Returns null if there's genuinely nothing
+   * in flight.
+   */
+  function resolveCurrent(m) {
+    if (!m || !Array.isArray(m.phases) || !m.phases.length) return null;
+    if (m.current_phase) {
+      var explicit = m.phases.filter(function (p) { return p.id === m.current_phase; })[0];
+      if (explicit) return explicit;
+    }
+    // Fallback: first phase that is neither verified nor blocked.
+    var inferred = m.phases.filter(function (p) {
+      return p.status !== 'verified' && p.status !== 'blocked';
+    })[0];
+    return inferred || null;
+  }
+
+  function renderHero(state) {
+    var m = state.manifest || { phases: [] };
+    var totals = state.totals || { total: m.phases.length, verified: 0, blocked: 0 };
+    var pct = state.progressCount || 0;
+
+    el('pctNum').textContent = pct;
+    el('ringFill').style.strokeDashoffset = RING_C * (1 - pct / 100);
+    el('reactor').setAttribute('aria-label', pct + ' percent complete');
+
+    el('stat-verified').textContent = totals.verified;
+    el('stat-total').textContent = totals.total;
+    el('stat-blocked').textContent = totals.blocked;
+    el('stat-blocked-wrap').classList.toggle('has-blocked', totals.blocked > 0);
+
+    var tokens = state.tokens;
+    if (tokens && tokens.total) {
+      el('stat-tokens').textContent = formatTokens(tokens.total.sum);
+      var phaseKey = (tokens.current_phase === null || tokens.current_phase === undefined) ? 'unassigned' : String(tokens.current_phase);
+      var phaseTokens = (tokens.by_phase && tokens.by_phase[phaseKey]) ? tokens.by_phase[phaseKey].sum : 0;
+      el('stat-tokens-phase').textContent = formatTokens(phaseTokens);
+    } else {
+      el('stat-tokens').textContent = '0';
+      el('stat-tokens-phase').textContent = '0';
+    }
+
+    // Elapsed tile: freezes at completed_at when the run finishes; otherwise
+    // the 1s ticker (setInterval below) keeps it counting.
+    var elapsedEl = el('stat-elapsed');
+    var elapsedWrap = elapsedEl && elapsedEl.parentNode;
+    elapsedEl.textContent = fmtDuration(state.started_at, state.completed_at);
+    if (elapsedWrap) {
+      elapsedWrap.classList.toggle('done', !!state.completed_at);
+    }
+    el('stat-elapsed-label').textContent = state.completed_at ? 'total time' : 'elapsed';
+
+    var current = resolveCurrent(m);
+    el('stat-phase').textContent = current ? current.name : (m.spec_frozen ? '—' : 'not frozen');
+    el('subtitle').textContent = (state.title ? (state.title.toUpperCase() + ' · ') : '') + 'AZURE MIRROR · READ-ONLY';
+
+    if (!m.spec_frozen && !state.specExists) {
+      el('hero-title').innerHTML = 'Waiting for engagement&hellip;';
+      el('hero-sub').textContent = 'No /zerovity:loop run detected yet. This page updates automatically once the build starts.';
+    } else if (!m.spec_frozen) {
+      el('hero-title').innerHTML = 'Requirements drafted &mdash; awaiting confirmation';
+      el('hero-sub').textContent = 'Review .zerovity/loop/spec.md in the engagement repo to confirm and unlock the build.';
+    } else if (totals.total > 0 && totals.verified === totals.total) {
+      el('hero-title').innerHTML = 'Build complete';
+      el('hero-sub').textContent = 'All phases verified. See execution/ logs in the engagement repo for details.';
+    } else if (current) {
+      el('hero-title').innerHTML = 'Building: <code>' + escapeHtml(current.name) + '</code>';
+      el('hero-sub').textContent = 'Continuous autonomous build in progress &mdash; no human gate until completion or an escalation.';
+    } else {
+      // Spec frozen but no phases yet — agent is still deriving the plan.
+      el('hero-title').innerHTML = 'Planning the build&hellip;';
+      el('hero-sub').textContent = 'Spec is frozen; the agent is deriving the phase manifest. This should populate within seconds.';
+    }
+
+    setModePill(currentStage(m, totals));
+  }
+
+  function renderTimeline(state) {
+    var m = state.manifest || { phases: [] };
+    var totals = state.totals || { total: m.phases.length, verified: 0, blocked: 0 };
+    var currentPhase = resolveCurrent(m);
+    var currentId = currentPhase ? currentPhase.id : null;
+
+    var steps = [];
+    steps.push({ label: 'Intake', sub: 'requirements', status: (state.specExists || m.spec_frozen) ? 'done' : 'pending' });
+    steps.push({ label: 'Clarify & Freeze', sub: 'spec', status: m.spec_frozen ? 'done' : (state.specExists ? 'current' : 'pending') });
+    steps.push({ label: 'Architecture & Plan', sub: 'design', status: state.planExists ? 'done' : (m.spec_frozen ? 'current' : 'pending') });
+    m.phases.forEach(function (p) {
+      steps.push({
+        label: p.name,
+        sub: p.status === 'blocked' ? 'blocked' : null,
+        status: p.status === 'verified' ? 'done' : p.status === 'blocked' ? 'blocked' : (p.id === currentId ? 'current' : 'pending'),
+      });
+    });
+    var allDone = m.phases.length > 0 && m.phases.every(function (p) { return p.status === 'verified'; });
+    steps.push({ label: 'Complete', sub: null, status: allDone ? 'done' : 'end' });
+
+    el('timeline').innerHTML = steps.map(function (s, i) {
+      var num = s.status === 'done' ? '✓' : s.status === 'blocked' ? '!' : (s.status === 'end' ? '⚑' : String(i + 1).padStart(2, '0'));
+      return '<div class="phase ' + s.status + '">' +
+        '<div class="bar"></div>' +
+        '<div class="node">' + num + '</div>' +
+        '<div class="name">' + escapeHtml(s.label) + '</div>' +
+        (s.sub ? '<div class="sub">' + escapeHtml(s.sub) + '</div>' : '') +
+        '</div>';
+    }).join('');
+
+    el('timeline-meta').textContent = totals.total
+      ? (totals.verified + ' / ' + totals.total + ' PHASES VERIFIED · ' + totals.blocked + ' BLOCKED')
+      : (m.spec_frozen ? 'PLANNING…' : 'AWAITING PLAN');
+  }
+
+  function classifyLayer(svc) {
+    var t = ((svc.type || '') + ' ' + (svc.name || '')).toLowerCase();
+    if (/agent|gateway/.test(t)) return 'agentic';
+    if (/sidecar|cross-cutting|cross cutting/.test(t)) return 'sidecar';
+    return 'core';
+  }
+
+  function serviceStatus(svc, manifest) {
+    if (!manifest || !manifest.phases || !manifest.phases.length) return 'pending';
+    var name = (svc.name || '').toLowerCase();
+    var match = manifest.phases.filter(function (p) {
+      var pn = (p.name || '').toLowerCase();
+      return pn && name && (pn.indexOf(name) !== -1 || name.indexOf(pn) !== -1);
+    })[0];
+    if (!match) return 'pending';
+    if (match.status === 'verified') return 'done';
+    if (match.status === 'blocked') return 'blocked';
+    if (match.id === manifest.current_phase) return 'building';
+    return 'pending';
+  }
+
+  function renderServices(services, manifest) {
+    var box = el('arch-layers');
+    if (!services || !services.length) {
+      box.innerHTML = '<div class="arch-empty">Not designed yet.</div>';
+      return;
+    }
+
+    var buckets = { agentic: [], core: [], sidecar: [] };
+    services.forEach(function (s) { buckets[classifyLayer(s)].push(s); });
+
+    var blocks = LAYER_ORDER.filter(function (k) { return buckets[k].length; }).map(function (k) {
+      var nodes = buckets[k].map(function (s) {
+        var st = serviceStatus(s, manifest);
+        var title = s.responsibility ? escapeHtml(s.responsibility) : '';
+        return '<div class="node ' + st + '" title="' + title + '"><i></i>' + escapeHtml(s.name) + '</div>';
+      }).join('');
+      return '<div class="layer"><div class="layer-label">' + LAYER_LABEL[k] + '</div><div class="layer-nodes">' + nodes + '</div></div>';
+    });
+
+    var out = [];
+    blocks.forEach(function (b, i) {
+      out.push(b);
+      if (i < blocks.length - 1) out.push('<div class="connector"><span class="cline"></span></div>');
+    });
+    box.innerHTML = out.join('');
+  }
+
+  function renderEscalation(state) {
+    var m = state.manifest || { phases: [] };
+    var blocked = m.phases.filter(function (p) { return p.status === 'blocked'; })[0];
+    var banner = el('banner');
+    if (blocked) {
+      banner.textContent = '⚠ Needs attention — phase "' + blocked.name + '" is blocked. Check /zerovity:loop-status or .zerovity/loop/audit/ in the engagement repo for the escalation reason.';
+      banner.className = 'banner esc';
+    } else {
+      banner.className = 'banner hide';
+    }
+  }
+
+  function renderStream(events) {
+    var box = el('stream');
+    if (!events || !events.length) {
+      box.innerHTML = '<div class="empty">No events yet.</div>';
+      return;
+    }
+    box.innerHTML = events.slice().reverse().map(function (e) {
+      var cls = e.level || 'info';
+      var who = e.phase_name || e.stage || '';
+      return '<div class="ev ' + escapeHtml(cls) + '"><span class="t">' + escapeHtml((e.ts || '').slice(11, 19)) + '</span>' +
+        '<span class="who">' + escapeHtml(who) + '</span>' +
+        '<span>' + escapeHtml(e.message || '') + '</span></div>';
+    }).join('');
+  }
+
+  function render(state) {
+    el('updated').textContent = state.updated_at ? ('updated ' + fmtElapsed(state.updated_at)) : '';
+    renderHero(state);
+    renderTimeline(state);
+    renderServices(state.services, state.manifest);
+    renderEscalation(state);
+    renderStream(state.recent_events);
+  }
+
+  function poll() {
+    if (!src) {
+      el('hero-sub').textContent = 'No snapshot URL configured — load with ?src=<blob SAS read URL>.';
+      return;
+    }
+    fetch(src, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(render).catch(function () {});
+  }
+
+  // ── Live elapsed ticker ────────────────────────────────────────────────
+  // The 5s poll is too coarse for a smooth clock. We cache the last-seen
+  // started_at / completed_at from render() and tick locally every second.
+  var _lastStart = null;
+  var _lastEnd = null;
+  var _origRender = render;
+  render = function (state) {
+    _lastStart = state && state.started_at || null;
+    _lastEnd = state && state.completed_at || null;
+    _origRender(state);
+  };
+  setInterval(function () {
+    // Skip if a fresh render already ran this second or the run hasn't started.
+    if (!_lastStart) return;
+    var elapsedEl = el('stat-elapsed');
+    if (!elapsedEl) return;
+    elapsedEl.textContent = fmtDuration(_lastStart, _lastEnd);
+  }, 1000);
+
+  // ── Real-time subscription (SSE) with polling fallback ────────────────
+  // The dashboard server exposes /events as a Server-Sent Events stream
+  // that pushes every snapshot.json update within ~40ms of it being
+  // written. When SSE is available AND we're served by launch.js (not a
+  // remote blob mirror), we skip polling entirely. If SSE fails to open
+  // (older browser, hardened proxy, blob mirror), we fall back to a 2s
+  // poll on the same URL the initial fetch uses.
+  poll(); // paint the current state immediately
+  var usingBlobMirror = !!params.get('src');
+  var canUseSse = !usingBlobMirror
+    && typeof window.EventSource === 'function'
+    && (location.protocol === 'http:' || location.protocol === 'https:');
+  var sseAlive = false;
+  var pollTimer = null;
+  function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(poll, 2000);
+  }
+  if (canUseSse) {
+    try {
+      var es = new EventSource('/events');
+      es.onmessage = function (msg) {
+        if (!msg || !msg.data) return;
+        try {
+          var state = JSON.parse(msg.data);
+          sseAlive = true;
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          render(state);
+        } catch (_) { /* malformed frame — ignore, next one will come */ }
+      };
+      es.onerror = function () {
+        // EventSource auto-reconnects when the connection drops. Only fall
+        // back to polling if we never got a single message — that means
+        // the /events endpoint isn't available in this environment.
+        if (!sseAlive) startPolling();
+      };
+    } catch (_) {
+      startPolling();
+    }
+  } else {
+    startPolling();
+  }
+})();
+</script>

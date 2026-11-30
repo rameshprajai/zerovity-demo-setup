@@ -1,0 +1,110 @@
+{
+  "version": "1.0",
+  "hooks": [
+    {
+      "name": "session-start",
+      "description": "Load profile and tech stack context at the start of each Claude Code session",
+      "trigger": "session_start",
+      "script": ".zerovity/hooks/session-start.js",
+      "enabled": true,
+      "required": true
+    },
+    {
+      "name": "session-end",
+      "description": "Write session summary to audit log at the end of each session",
+      "trigger": "session_end",
+      "script": ".zerovity/hooks/session-end.js",
+      "enabled": true,
+      "required": false
+    },
+    {
+      "name": "audit-trail",
+      "description": "Write all significant events to the JSONL audit log",
+      "trigger": "post_tool_use",
+      "script": ".zerovity/hooks/audit-trail.js",
+      "enabled": true,
+      "required": true
+    },
+    {
+      "name": "secret-scanner",
+      "description": "Scan all file writes for hardcoded secrets and credentials",
+      "trigger": "pre_tool_use",
+      "filter": "Write",
+      "script": ".zerovity/hooks/secret-scanner.js",
+      "enabled": true,
+      "required": true
+    },
+    {
+      "name": "suggest-compact",
+      "description": "Suggest /compact when context usage exceeds 70%",
+      "trigger": "post_tool_use",
+      "script": ".zerovity/hooks/suggest-compact.js",
+      "enabled": true,
+      "required": false
+    },
+    {
+      "name": "governance-gate",
+      "description": "Enforce governance checks before merge operations",
+      "trigger": "pre_tool_use",
+      "filter": "Bash",
+      "script": ".zerovity/hooks/governance-gate.js",
+      "enabled": false,
+      "required": false,
+      "profiles": ["pharma-regulated", "finserv-sox", "insurance-hipaa", "enterprise-standard"]
+    },
+    {
+      "name": "codebase-context",
+      "description": "Inject codebase knowledge (patterns, architecture, guidelines) at session start",
+      "trigger": "session_start",
+      "script": ".zerovity/hooks/codebase-context.js",
+      "enabled": true,
+      "required": false,
+      "note": "Runs after session-start. Provides learned project context to all agents."
+    },
+    {
+      "name": "knowledge-sync",
+      "description": "Auto-detect knowledge refresh needs at session end and prompt if needed",
+      "trigger": "session_end",
+      "script": ".zerovity/hooks/knowledge-sync.js",
+      "enabled": true,
+      "required": false
+    },
+    {
+      "name": "spec-validator",
+      "description": "Validate spec compliance before git commits on spec feature branches",
+      "trigger": "pre_tool_use",
+      "filter": "Bash",
+      "script": ".zerovity/hooks/spec-validator.js",
+      "enabled": true,
+      "required": false,
+      "note": "Set ZEROVITY_STRICT_SPEC=1 to block commits on spec violations"
+    },
+    {
+      "name": "command-events-prompt",
+      "description": "Emit a console event when the user submits a /zerovity:* slash command",
+      "trigger": "user_prompt_submit",
+      "script": ".zerovity/hooks/command-events.js",
+      "enabled": true,
+      "required": false,
+      "note": "Feeds the live agent console at .zerovity/console/index.html"
+    },
+    {
+      "name": "command-events-tool-pre",
+      "description": "Emit a console event when a Task/agent invocation starts",
+      "trigger": "pre_tool_use",
+      "filter": "Task",
+      "script": ".zerovity/hooks/command-events.js",
+      "enabled": true,
+      "required": false
+    },
+    {
+      "name": "command-events-tool-post",
+      "description": "Emit a console event when a Task/agent invocation finishes",
+      "trigger": "post_tool_use",
+      "filter": "Task",
+      "script": ".zerovity/hooks/command-events.js",
+      "enabled": true,
+      "required": false
+    }
+  ]
+}
